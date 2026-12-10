@@ -254,44 +254,83 @@ static void Error_CheckShort(void)
 static void Error_CheckOpen(void)
 {
     AAF_OpenLoad = FaultCheck_GetOpenLoad();
-    
-    if (AAFx_Motor_Fault == 1) return;
- 
-    if ((AAF_OpenLoad == MOTOR_FAULT) && (Open_Detected == 0U))
+
+    if (AAFx_Motor_Fault == 1U) return;
+
+    if ((AAF_OpenLoad == MOTOR_FAULT) &&
+        (Open_Detected == 0U))
     {
+        /* 최초 오류 또는 10초 경과 후 신규 오류 */
+        if ((motor_Open_chk_count == 0U) || //최초 Motor Open 오류가 발생하면 10초 타이머를 시작함.
+            (G_Timer1msFlag.MotorOpenWindowFlag == 0U) ||
+            (G_Timer1ms.MotorOpenWindow >= 10000U))
+        {
+            motor_Open_chk_count = 0U;
+
+            G_Timer1ms.MotorOpenWindow = 0U;
+            G_Timer1msFlag.MotorOpenWindowFlag = 1U;
+        }
+
         G_Timer1ms.MotorOpenCheck = 0U;
         G_Timer1msFlag.MotorOpenCheckFlag = 1U;
+
         Open_Detected = 1U;
         Open_fault_check = 0U;
+
         motor_Open_chk_count++;
+
         Motor_Off();
-        AAFx_InitStatus = DURING_INITIALIZATION;         
+
+        AAFx_InitStatus = DURING_INITIALIZATION;
         AAF_Tx_Position = UNKOWN_POSITION;
         AAFx_Position_Status = Unknown_Status;
+
+        /* 10초 이내 10회 발생 시 Motor Fault 확정 */
+        if (motor_Open_chk_count >= 10U)
+        {
+            AAFx_Motor_Fault = 1U;
+            Motor_Sleep();
+
+            DTC_Status |= 0x10u;
+
+            G_Timer1msFlag.MotorOpenCheckFlag = 0U;
+            G_Timer1msFlag.MotorOpenWindowFlag = 0U;
+
+            FDL_Write();
+
+            return;
+        }
     }
     else if (Open_Detected == 1U)
     {
-        if ((G_Timer1ms.MotorOpenCheck >= 200U) && (Open_fault_check == 0U))
+        if ((G_Timer1ms.MotorOpenCheck >= 200U) &&
+            (Open_fault_check == 0U))
         {
             Drv8434a_FaultClear();
             FaultCheck_Clear();
+
             motor_stall_flag = MOTOR_NORMAL;
             G_Timer1ms.StallTime = 0U;
+
             Open_fault_check = 1U;
         }
- 
-         AAF_OpenLoad = FaultCheck_GetOpenLoad();
- 
+
+        AAF_OpenLoad = FaultCheck_GetOpenLoad();
+
         if (G_Timer1ms.MotorOpenCheck >= 1000U)
         {
-            if ((AAF_OpenLoad == NO_ERROR) && (Open_fault_check == 1U))
+            if ((AAF_OpenLoad == NO_ERROR) &&
+                (Open_fault_check == 1U))
             {
                 Re_InitRequest();
+
                 G_Timer1ms.MotorOpenCheck = 0U;
                 G_Timer1msFlag.MotorOpenCheckFlag = 0U;
+
                 Open_Detected = 0U;
             }
-            else if ((AAF_OpenLoad == MOTOR_FAULT) && (motor_Open_chk_count < 10U))
+            else if ((AAF_OpenLoad == MOTOR_FAULT) &&
+                     (motor_Open_chk_count < 10U))
             {
                 Open_Detected = 0U;
             }
@@ -299,20 +338,6 @@ static void Error_CheckOpen(void)
             {
                 // invalid
             }
-        }
-        else
-        {
-            // invalid                                    
-        }
- 
-        if (motor_Open_chk_count >= 10U)
-        {
-            Motor_Off();
-            AAFx_Motor_Fault = 1U;
-            Motor_Sleep();
-            DTC_Status |= 0x10u;
-            G_Timer1msFlag.MotorOpenCheckFlag = 0U;
-            FDL_Write();
         }
     }
     else
@@ -322,21 +347,34 @@ static void Error_CheckOpen(void)
 }
 
 
-
 /***********************************************************************************************************************
  * Function Name: Error_CheckAfterIGN
  * Description  : IGN/HEV 신호를 모니터링하고 에러 체크 루틴을 수행함 
  ***********************************************************************************************************************/
 void Error_CheckAfterIGN(void)
 {
+    /* Motor Fault 미확정 상태에서 누적 시간 초과 처리 및 저전압 등으로 인해 Error_CheckOpen()이 실행되지 않더라도 누적 시간을 확인하여 10초가 경과하면 카운트를 초기화하기 위해 추가
+    또한 AAFx_Motor_Fault == 0U 조건을 적용하여 이미 확정된 실제 고장까지 임의로 해제하지 않도록 함 */
+    if ((AAFx_Motor_Fault == 0U) &&
+        (G_Timer1msFlag.MotorOpenWindowFlag == 1U))
+    {
+        if ((G_Timer1ms.MotorOpenWindow >= 10000U) ||
+            (motor_Open_chk_count == 0U))
+        {
+            motor_Open_chk_count = 0U;
 
+            G_Timer1msFlag.MotorOpenWindowFlag = 0U;
+            G_Timer1ms.MotorOpenWindow = 0U;
+        }
+    }
+
+    /* 이하 기존 코드 */
     if ((LDCRdy == 0x00u) && (IGN_Chk_On == 0U))
     {
         G_Timer1ms.IgnCheck = 0U;
         G_Timer1msFlag.IgnCheckFlag = 0U;
     }
 
-    /* LDCRdy 0 : LIMP Home 진단 안 함 + 카운트 초기화 (LIMP 외 에러 진단은 계속 수행) */
     if (LDCRdy != 0x01u)
     {
         LIMP_HOME_Count    = 0U;
@@ -344,18 +382,23 @@ void Error_CheckAfterIGN(void)
         g_lin_comm_ok_flag = 0U;
     }
 
-    if (((LDCRdy == 0x01u) && (G_Timer1ms.IgnCheck <= 500U)) || (IGN_Chk_On == 1U)) 
+    if (((LDCRdy == 0x01u) &&
+         (G_Timer1ms.IgnCheck <= 500U)) ||
+        (IGN_Chk_On == 1U))
     {
         G_Timer1msFlag.IgnCheckFlag = 1U;
+
         if (G_Timer1ms.IgnCheck >= 500U)
         {
             G_Timer1msFlag.IgnCheckFlag = 0U;
             G_Timer1ms.IgnCheck = 500U;
             IGN_Chk_On = 1U;
+
             if (LDCRdy == 0x01u)
             {
                 LimpHome_UpdateCount();
             }
+
             Error_Check();
         }
     }

@@ -227,6 +227,7 @@ typedef struct {
     unsigned int MotorStepCheck;
     unsigned int MotorShortCheck;
     unsigned int MotorOpenCheck;
+    unsigned int MotorOpenWindow;  
     unsigned int IgnCheck;
     unsigned int LinBusInactive;
     unsigned int External10sCheck;
@@ -262,6 +263,7 @@ typedef struct {
     unsigned int MotorStepCheckFlag;
     unsigned int MotorShortCheckFlag;
     unsigned int MotorOpenCheckFlag;
+    unsigned int MotorOpenWindowFlag; 
     unsigned int IgnCheckFlag;
     unsigned int External10sCheckFlag;
     unsigned int Adc1sCheckFlag;

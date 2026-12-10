@@ -95,6 +95,7 @@ void r_Config_TAUD0_3_interrupt(void)
     TIMER_1MS(MotorShortCheck);
     TIMER_1MS(MotorOpenCheck);
     TIMER_1MS(Adc1sCheck);
+    TIMER_1MS(MotorOpenWindow);
     TIMER_1MS(IgnCheck);
     TIMER_1MS(HighSpeedExitCheck);
     TIMER_1MS(NrstCheck);

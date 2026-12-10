@@ -217,7 +217,7 @@
  * 4. Step, RPM & Timing Defines
 ***********************************************************************************************************************/
 
-#define REFERENCE_POSITION 30000U // 30000
+#define REFERENCE_POSITION 80000U // 30000
 #define ERROR_RANGE 5U
 
 #define POSITION_MAXIMUM_RANGE 70000U
