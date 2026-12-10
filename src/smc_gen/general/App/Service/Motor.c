@@ -214,3 +214,33 @@ void Motor_Close2(void)
 		//invaild
 	}
 }
+
+/***********************************************************************************************************************
+ * Function Name: Motor_On / Motor_Off / Motor_Wakeup / Motor_Sleep
+ * Description  : dev(DRV8434A) logic commits call Motor_* ; DRV8889 wrappers for those names
+ *                - motor_start is updated inside Motor_On / Motor_Off (same as dev)
+ *                - dev's ADC_TrqCountReset / FaultCheck_OnMotorStart/Stop are DRV8434A only (not included)
+ * Arguments    : void
+ * Return Value : void
+ ***********************************************************************************************************************/
+void Motor_On(void)
+{
+    Drv8889_On();
+    motor_start = ON;
+}
+
+void Motor_Off(void)
+{
+    Drv8889_Off(); /* DRVOFF High + stall timer reset */
+    motor_start = OFF;
+}
+
+void Motor_Wakeup(void)
+{
+    Drv8889_Wakeup();
+}
+
+void Motor_Sleep(void)
+{
+    Drv8889_Sleep();
+}
