@@ -322,6 +322,22 @@ static void Error_CheckOpen(void)
 
 
 /***********************************************************************************************************************
+ * Function Name: Error_CheckFaultConfirmed
+ * Description  : 모터 에러 / 회로 단락 확정 시 모터 정지 + 위치 미확정 유지 (다음 D/C 에서 해제)
+ * Return Value : 1 = 확정 상태
+ ***********************************************************************************************************************/
+static uint8_t Error_CheckFaultConfirmed(void)
+{
+    if ((AAFx_Motor_Fault == 1U) || (AAFx_Circuit_Short == AAF_CIRCUIT_SHORT))
+    {
+        Error_UnknownStatus();
+        return 1U;
+    }
+
+    return 0U;
+}
+
+/***********************************************************************************************************************
  * Function Name: Error_CheckFaultTimer
  * Description  : 단락/단선 첫 발생부터 10초 안에 10회가 안 되면 카운트 리셋 (사양 5.5.7.3 / 5.5.8)
  ***********************************************************************************************************************/
@@ -411,6 +427,11 @@ void Error_Check(void)
                 error_step++;
                 break;
             case 1U:
+                if (Error_CheckFaultConfirmed() == 1U)
+                {
+                    error_step = 0U;
+                    break;
+                }
                 Error_CheckMotorFault();
                 error_step++;
                 break; 

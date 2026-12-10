@@ -215,6 +215,12 @@ void Motor_Close2(void)
 
 void Motor_On(void)
 {
+    /* 모터 에러 / 회로 단락 확정 시 구동 금지 (다음 D/C 에서 해제) */
+    if ((AAFx_Motor_Fault == 1U) || (AAFx_Circuit_Short == AAF_CIRCUIT_SHORT))
+    {
+        return;
+    }
+
     Drv8434a_ON_TRQ8X();  /* ENABLE High : 출력 동작, 토크카운트 x8 */
     motor_start = ON;
     FaultCheck_OnMotorStart();
