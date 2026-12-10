@@ -322,6 +322,41 @@ static void Error_CheckOpen(void)
 
 
 /***********************************************************************************************************************
+ * Function Name: Error_CheckFaultTimer
+ * Description  : 단락/단선 첫 발생부터 10초 안에 10회가 안 되면 카운트 리셋 (사양 5.5.7.3 / 5.5.8)
+ ***********************************************************************************************************************/
+static void Error_CheckFaultTimer(void)
+{
+    if ((motor_Short_chk_count == 0U) && (motor_Open_chk_count == 0U))
+    {
+        G_Timer1msFlag.FaultTimerFlag = 0U;
+        G_Timer1ms.FaultTimer = 0U;
+        return;
+    }
+
+    if (G_Timer1msFlag.FaultTimerFlag == 0U)
+    {
+        G_Timer1ms.FaultTimer = 0U;
+        G_Timer1msFlag.FaultTimerFlag = 1U;
+    }
+    else if (G_Timer1ms.FaultTimer >= FAULT_TIMER_10_SEC)
+    {
+        if ((motor_Short_chk_count < 10U) && (motor_Open_chk_count < 10U))
+        {
+            motor_Short_chk_count = 0U;
+            motor_Open_chk_count  = 0U;
+        }
+
+        G_Timer1msFlag.FaultTimerFlag = 0U;
+        G_Timer1ms.FaultTimer = 0U;
+    }
+    else
+    {
+        /* 10초 경과 대기 */
+    }
+}
+
+/***********************************************************************************************************************
  * Function Name: Error_CheckAfterIGN
  * Description  : IGN/HEV 신호를 모니터링하고 에러 체크 루틴을 수행함 
  ***********************************************************************************************************************/
@@ -380,6 +415,7 @@ void Error_Check(void)
                 error_step++;
                 break; 
             case 2U:
+                Error_CheckFaultTimer();
                 Error_CheckShort();
                 error_step++;
                 break;
