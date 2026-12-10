@@ -172,8 +172,14 @@
 #define MOTOR_STALL 1U
 #define MOTOR_FAULT 0x100U
 
-#define FAULT_OCP_OL_BOUNDARY   (20U)   /* ms. tOCP 2us / tOL 65ms 사이       */
-#define FAULT_DEBOUNCE_CNT       (2U)   /* 1ms x 2 연속 Low 이어야 에지 확정   */
+#define FAULT_SHORT_MAX_LATENCY  (20U)   /* ms */
+#define FAULT_DEBOUNCE_COUNT     (2U)    /* 메인 루프 연속 Low 횟수 */
+#define FAULT_BEFORE_PULSE_START (10U)   /* ms */
+#define FAULT_PULSE_TIME         (15U)   /* ms */
+#define FAULT_AFTER_PULSE_START  (17U)   /* ms */
+#define FAULT_AFTER_PULSE_END    (22U)   /* ms */
+#define FAULT_OPEN_MIN_LATENCY   (20U)   /* ms */
+#define FAULT_HOLD_RELEASE_TIME  (100U)  /* ms */
 
 //For Torque Count Test
 #define TRQ_COUNT_BUF_SIZE   (3000U)

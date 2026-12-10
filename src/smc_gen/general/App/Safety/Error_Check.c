@@ -322,6 +322,49 @@ static void Error_CheckOpen(void)
 
 
 /***********************************************************************************************************************
+ * Function Name: Error_CheckFaultHold
+ * Description  : nFAULT 보류 처리. nFAULT High + 전원 정상 유지 시 해제 후 위치 초기화
+ * Return Value : 1 = 보류 중
+ ***********************************************************************************************************************/
+static uint8_t Error_CheckFaultHold(void)
+{
+    if (FaultCheck_IsHold() == 0U)
+    {
+        AAF_OverTemp = NO_ERROR;
+        G_Timer1msFlag.FaultHoldFlag = 0U;
+        G_Timer1ms.FaultHold = 0U;
+        return 0U;
+    }
+
+    Error_UnknownStatus();
+
+    AAF_OverTemp = (FaultCheck_GetHoldReason() == FAULT_REASON_OVERTEMP) ? 1U : NO_ERROR;
+
+    if ((Drv8434a_IsFault() == 0U) && (FaultCheck_IsVoltOk() == 1U))
+    {
+        G_Timer1msFlag.FaultHoldFlag = 1U;
+
+        if (G_Timer1ms.FaultHold >= FAULT_HOLD_RELEASE_TIME)
+        {
+            G_Timer1msFlag.FaultHoldFlag = 0U;
+            G_Timer1ms.FaultHold = 0U;
+
+            FaultCheck_ReleaseHold();
+            AAF_OverTemp = NO_ERROR;
+
+            Re_InitRequest();
+        }
+    }
+    else
+    {
+        G_Timer1msFlag.FaultHoldFlag = 0U;
+        G_Timer1ms.FaultHold = 0U;
+    }
+
+    return 1U;
+}
+
+/***********************************************************************************************************************
  * Function Name: Error_CheckAfterIGN
  * Description  : IGN/HEV 신호를 모니터링하고 에러 체크 루틴을 수행함 
  ***********************************************************************************************************************/
@@ -376,6 +419,11 @@ void Error_Check(void)
                 error_step++;
                 break;
             case 1U:
+                if (Error_CheckFaultHold() == 1U)
+                {
+                    error_step = 0U;
+                    break;
+                }
                 Error_CheckMotorFault();
                 error_step++;
                 break; 

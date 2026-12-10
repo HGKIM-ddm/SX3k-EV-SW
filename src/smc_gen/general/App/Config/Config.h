@@ -238,6 +238,8 @@ typedef struct {
     unsigned int MotorRunTime;
     unsigned int IGNOffCheck;
     unsigned int SleepGuard;
+    unsigned int FaultDecision;
+    unsigned int FaultHold;
 } Global_Timer1msType;
 
 typedef struct {
@@ -271,6 +273,8 @@ typedef struct {
     unsigned int MotorRunTimeFlag;
     unsigned int IGNOffCheckFlag;
     unsigned int SleepGuardFlag;
+    unsigned int FaultDecisionFlag;
+    unsigned int FaultHoldFlag;
 } Global_Timer1msFlagType;
 
 extern Global_Timer1msType G_Timer1ms;

@@ -13,7 +13,9 @@ static uint8_t Sleep_AbortOnFault(void)
     if ((AAFx_Motor_Fault   == 0U)       &&
         (abnormal           == 0U)       &&
         (AAFx_Circuit_Short == NO_ERROR) &&
-        (AAFx_Circuit_Open  == NO_ERROR))
+        (AAFx_Circuit_Open  == NO_ERROR) &&
+        (FaultCheck_IsHold()     == 0U) &&
+        (FaultCheck_IsDeciding() == 0U))
     {
         return 0U;
     }
