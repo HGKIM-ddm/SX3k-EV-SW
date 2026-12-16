@@ -80,6 +80,18 @@ void FDL_Write(void)
 	// w_buff[18] = FW_VERSION & 0x00FFU;
 	// w_buff[19] = (FW_VERSION & 0xFF00U) >> 8U;   // 0x00
 
+	#ifdef ENABLE_AAF_UI
+	/* 스텝 상위 16비트 (REFERENCE_POSITION 80000 대응) */
+	w_buff[18] = (close_memory_write >> 16U) & 0x00FFU;
+	w_buff[19] = (close_memory_write >> 24U) & 0x00FFU;
+
+	w_buff[20] = (open_memory_write >> 16U) & 0x00FFU;
+	w_buff[21] = (open_memory_write >> 24U) & 0x00FFU;
+
+	w_buff[22] = (now_step_memory_write >> 16U) & 0x00FFU;
+	w_buff[23] = (now_step_memory_write >> 24U) & 0x00FFU;
+	#endif
+
 	ret = function_FDL_erease(0U, 1U);
 
 	G_Timer1msFlag.FdlErrorCheckFlag = 1U;
@@ -96,7 +108,11 @@ void FDL_Write(void)
 		}
 	}
 
+	#ifdef ENABLE_AAF_UI
+	ret = function_FDL_write(w_buff, 0U, 6U); // 4byte word x 6 = 24byte
+	#else
 	ret = function_FDL_write(w_buff, 0U, 10U); // KR
+	#endif
 
 	G_Timer1msFlag.FdlErrorCheckFlag = 1;
 
@@ -119,7 +135,11 @@ void FDL_Write(void)
 void FDL_Read(void)
 {
 
+	#ifdef ENABLE_AAF_UI
+	ret = function_FDL_read(r_buff, 0U, 6U); // 4byte word x 6 = 24byte
+	#else
 	ret = function_FDL_read(r_buff, 0U, 5U);
+	#endif
 
 	G_Timer1msFlag.FdlErrorCheckFlag = 1U;
 
@@ -173,6 +193,13 @@ void FDL_Read(void)
 
 	power_chk_memory_read = (unsigned int)(r_buff[3U] >> 16U) & 0xFu;
 	First_Powerchk_memory_read = (unsigned int)(r_buff[4U]) & 0xFu;
+
+	#ifdef ENABLE_AAF_UI
+	/* 스텝 상위 16비트 복원 */
+	close_memory_read    |= ((unsigned int)(r_buff[4U] >> 16U) & 0xFFFFu) << 16U;
+	open_memory_read     |= ((unsigned int)r_buff[5U] & 0xFFFFu) << 16U;
+	now_step_memory_read |= ((unsigned int)(r_buff[5U] >> 16U) & 0xFFFFu) << 16U;
+	#endif
 	
 	if (position_status_memory_read >= Memory_Range_Break)
 	{

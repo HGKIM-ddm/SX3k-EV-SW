@@ -13,7 +13,7 @@
 #define MINUTE_3 180U 
 
 //For Torque Test
-// #define ENABLE_AAF_UI
+#define ENABLE_AAF_UI
 
 //For Step Range Test (위치초기화 스텝 범위 측정)
 #define STEP_CHECK_TEST
@@ -221,11 +221,18 @@
  * 4. Step, RPM & Timing Defines
 ***********************************************************************************************************************/
 
-// #define REFERENCE_POSITION 30000U // 30000
-#define REFERENCE_POSITION 80000U
+#ifdef ENABLE_AAF_UI
+#define REFERENCE_POSITION 80000U       /* 단품: 스토퍼 없음, 8초 타임아웃 시 언더플로 방지 */
+#else
+#define REFERENCE_POSITION 30000U
+#endif
 #define ERROR_RANGE 5U
 
+#ifdef ENABLE_AAF_UI
+#define POSITION_MAXIMUM_RANGE 110000U  /* REFERENCE_POSITION + 행정 + limit + 여유 */
+#else
 #define POSITION_MAXIMUM_RANGE 70000U
+#endif
 #define LIMITSTEP_MAXIMUM_RANGE 3000U
 
 #define MOTOR_WAIT_TIME 50U // 30default
