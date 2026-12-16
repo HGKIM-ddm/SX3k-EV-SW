@@ -212,7 +212,12 @@ static void Error_CheckShort(void)
 
         if (G_Timer1ms.MotorShortCheck >= 1000U)
         {
-            if ((AAF_OverCurrent == NO_ERROR) && (Short_fault_check == 1U))
+            if ((Short_fault_check == 1U) && (Drv8434a_IsFault() == 1U))
+            {
+                /* 해제 펄스 후 정지 상태에서도 nFAULT Low = 과열(OTSD) 등 자동 복귀형. 복귀까지 대기 (100ms 후 재확인) */
+                G_Timer1ms.MotorShortCheck = 900U;
+            }
+            else if ((AAF_OverCurrent == NO_ERROR) && (Short_fault_check == 1U))
             {
                 Re_InitRequest();
                 G_Timer1ms.MotorShortCheck = 0U;
@@ -282,7 +287,12 @@ static void Error_CheckOpen(void)
  
         if (G_Timer1ms.MotorOpenCheck >= 1000U)
         {
-            if ((AAF_OpenLoad == NO_ERROR) && (Open_fault_check == 1U))
+            if ((Open_fault_check == 1U) && (Drv8434a_IsFault() == 1U))
+            {
+                /* 해제 펄스 후 정지 상태에서도 nFAULT Low = 과열(OTSD) 등 자동 복귀형. 복귀까지 대기 (100ms 후 재확인) */
+                G_Timer1ms.MotorOpenCheck = 900U;
+            }
+            else if ((AAF_OpenLoad == NO_ERROR) && (Open_fault_check == 1U))
             {
                 Re_InitRequest();
                 G_Timer1ms.MotorOpenCheck = 0U;
