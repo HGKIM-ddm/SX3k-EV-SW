@@ -15,6 +15,9 @@
 //For Torque Test
 // #define ENABLE_AAF_UI
 
+//For Step Range Test (위치초기화 스텝 범위 측정)
+#define STEP_CHECK_TEST
+
 //For Bootloader
 #define UDS
 
@@ -109,7 +112,8 @@
 #elif (CONFIG_AAF_ANGLE == 110)
     #define AAF_FULL_ANGLE              110U
     #define STEP_POSITION_MINIMUM_RANGE 18000U 
-    #define STEP_POSITION_MAXIMUM_RANGE 23000U    
+    #define DEFAULT_STEP_POSITION       21500U /* 기준 스텝 (±16.3%) */
+    #define STEP_POSITION_MAXIMUM_RANGE 25000U    
 #endif
 
 /* ====================================================================

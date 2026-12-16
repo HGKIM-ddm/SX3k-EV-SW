@@ -1,6 +1,10 @@
 #include "Init_Move.h"
 #include "Service.h"
 
+#ifdef STEP_CHECK_TEST
+static uint8_t step_check_test_timeout = 0U;   /* 1 = 이번 초기화에 8초 타임아웃 종료 있음 */
+#endif
+
 /***********************************************************************************************************************
  * Function Name: Init_StartMotor
  * Description  : Start the motor drive, initialize the relevant variables and move on to the next step
@@ -34,6 +38,10 @@ static void Init_StartMotor(uint8_t next_step, uint8_t dir, uint8_t is_case0)
         G_Timer1msFlag.External10sCheckFlag = OFF;
         G_Timer1ms.External10sCheck = 0U;
         step_position = REFERENCE_POSITION;
+
+        #ifdef STEP_CHECK_TEST
+        step_check_test_timeout = 0U;
+        #endif
     }
 
     init_move_step = next_step;
@@ -52,6 +60,13 @@ static void Init_StallCheck(uint8_t next_step, uint8_t retry_step, uint8_t dir)
     if ((motor_stall_flag == MOTOR_STALL) || (G_Timer1ms.InitCheck >= 8000U))
     {
         Motor_Off();
+
+        #ifdef STEP_CHECK_TEST
+        if (motor_stall_flag != MOTOR_STALL)
+        {
+            step_check_test_timeout = 1U;
+        }
+        #endif
         
         if (dir == CLOSE) 
         {
@@ -176,6 +191,47 @@ static void Init_CheckLimitArrival(void)
     }
 }
 
+#ifdef STEP_CHECK_TEST
+/***********************************************************************************************************************
+ * Function Name: Init_StepCheckTest
+ * Description  : 위치초기화 close - open 스텝 범위 집계 (타임아웃 종료 회차는 통계 제외)
+ * Called By    : Init_move (Case 12)
+ ***********************************************************************************************************************/
+static void Init_StepCheckTest(void)
+{
+    step_check_test_range = step_position_close - step_position_open;
+
+    if (step_check_test_timeout == 1U)
+    {
+        step_check_test_timeout_count++;
+        step_check_test_timeout = 0U;
+        return;
+    }
+
+    if (step_check_test_count == 0U)
+    {
+        step_check_test_range_min = step_check_test_range;
+        step_check_test_range_max = step_check_test_range;
+    }
+    else if (step_check_test_range < step_check_test_range_min)
+    {
+        step_check_test_range_min = step_check_test_range;
+    }
+    else if (step_check_test_range > step_check_test_range_max)
+    {
+        step_check_test_range_max = step_check_test_range;
+    }
+    else
+    {
+        /* 범위 내 */
+    }
+
+    step_check_test_count++;
+    step_check_test_range_sum += step_check_test_range;
+    step_check_test_range_average = (unsigned int)(step_check_test_range_sum / step_check_test_count);
+}
+#endif
+
 /***********************************************************************************************************************
  * Function Name: InitMove_Cycle1
  * Description  : case 0 ~ 9
@@ -231,6 +287,9 @@ static void InitMove_Cycle2(void)
         Init_Delay(12U);
         break;
     case 12:
+        #ifdef STEP_CHECK_TEST
+        Init_StepCheckTest();
+        #endif
         limit_step_position = (step_position_close - step_position_open) * AAF_ERROR_ANGLE / AAF_FULL_ANGLE;
 		init_move_step = 13U;
         break;

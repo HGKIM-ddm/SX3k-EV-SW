@@ -67,6 +67,15 @@ extern unsigned int flap_move;
 extern unsigned int step_position_open;
 extern unsigned int step_position_close;
 extern unsigned int limit_step_position;
+#ifdef STEP_CHECK_TEST
+extern unsigned int step_check_test_range;          /* 마지막 초기화 close - open */
+extern unsigned int step_check_test_range_min;
+extern unsigned int step_check_test_range_max;
+extern unsigned int step_check_test_range_average;
+extern unsigned long step_check_test_range_sum;
+extern unsigned int step_check_test_count;          /* 통계에 들어간 횟수 */
+extern unsigned int step_check_test_timeout_count;  /* 8초 타임아웃이 섞여 제외된 횟수 */
+#endif
 extern unsigned int protection_function;
 extern unsigned int voltage_protection_function; //8.5, 16.5v 구간 open 시도
 extern unsigned int protection_Mode_step;

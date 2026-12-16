@@ -75,6 +75,15 @@ unsigned int flap_move = FLAP_STOP;
 unsigned int step_position_open = 0;
 unsigned int step_position_close = 0;
 unsigned int limit_step_position = 0;
+#ifdef STEP_CHECK_TEST
+unsigned int step_check_test_range = 0U;
+unsigned int step_check_test_range_min = 0U;
+unsigned int step_check_test_range_max = 0U;
+unsigned int step_check_test_range_average = 0U;
+unsigned long step_check_test_range_sum = 0U;
+unsigned int step_check_test_count = 0U;
+unsigned int step_check_test_timeout_count = 0U;
+#endif
 unsigned int protection_function = 0;
 unsigned int voltage_protection_function = 0;  //8.5, 16.5v 구간 open 시도
 unsigned int protection_Mode_step = 0;
