@@ -10,7 +10,7 @@ unsigned int AAF_DriveMode = NORMAL_DRIVE_MODE; //현재 주행 모드 저장, 1
 unsigned int lin_aaf_request_command = CLOSE; // MCU가 LIN으로 보낸 원본 위치 명령 저장
 uint8_t  highspeed_command_hold_flag = 0U; // 고속 주행모드에서 명령 홀드 여부 저장 (0: 홀드 안함, 1: 홀드)
 
-unsigned int cumulative_stall_count = 3U; // 누적 스톨 카운트, 7 이상이면 스톨로 판단
+unsigned int cumulative_stall_count = 3U; // 누적 스톨 카운트, 이상이면 스톨로 판단
 
 unsigned int trq_cnt = 0U;
 unsigned int trq_buf[TRQ_BUF_SIZE] = {0U};
@@ -54,7 +54,6 @@ unsigned int TRQ_CloseIndex = 0U;
 uint8_t      TRQ_LogEnable  = 0U;
 uint8_t      TRQ_LogNewRun  = 1U;            /* 1 = 다음 기동은 새 스트로크 */
 
-
 /* 2.2 Motor Control Variables */
 unsigned int motor_start = OFF;
 unsigned int motor_wait_chk = 0;
@@ -75,6 +74,15 @@ unsigned int flap_move = FLAP_STOP;
 unsigned int step_position_open = 0;
 unsigned int step_position_close = 0;
 unsigned int limit_step_position = 0;
+#ifdef STEP_CHECK_TEST
+unsigned int step_check_test_range = 0U;
+unsigned int step_check_test_range_min = 0U;
+unsigned int step_check_test_range_max = 0U;
+unsigned int step_check_test_range_average = 0U;
+unsigned long step_check_test_range_sum = 0U;
+unsigned int step_check_test_count = 0U;
+unsigned int step_check_test_timeout_count = 0U;
+#endif
 unsigned int protection_function = 0;
 unsigned int voltage_protection_function = 0;  //8.5, 16.5v 구간 open 시도
 unsigned int protection_Mode_step = 0;

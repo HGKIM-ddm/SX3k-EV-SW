@@ -13,7 +13,10 @@
 #define MINUTE_3 180U 
 
 //For Torque Test
-// #define ENABLE_AAF_UI
+#define ENABLE_AAF_UI
+
+//For Step Range Test (위치초기화 스텝 범위 측정)
+#define STEP_CHECK_TEST
 
 //For Bootloader
 #define UDS
@@ -109,7 +112,8 @@
 #elif (CONFIG_AAF_ANGLE == 110)
     #define AAF_FULL_ANGLE              110U
     #define STEP_POSITION_MINIMUM_RANGE 18000U 
-    #define STEP_POSITION_MAXIMUM_RANGE 23000U    
+    #define DEFAULT_STEP_POSITION       21500U /* 기준 스텝 (±16.3%) */
+    #define STEP_POSITION_MAXIMUM_RANGE 25000U    
 #endif
 
 /* ====================================================================
@@ -217,10 +221,18 @@
  * 4. Step, RPM & Timing Defines
 ***********************************************************************************************************************/
 
-#define REFERENCE_POSITION 30000U // 30000
+#ifdef ENABLE_AAF_UI
+#define REFERENCE_POSITION 80000U       /* 단품: 스토퍼 없음, 8초 타임아웃 시 언더플로 방지 */
+#else
+#define REFERENCE_POSITION 30000U
+#endif
 #define ERROR_RANGE 5U
 
+#ifdef ENABLE_AAF_UI
+#define POSITION_MAXIMUM_RANGE 110000U  /* REFERENCE_POSITION + 행정 + limit + 여유 */
+#else
 #define POSITION_MAXIMUM_RANGE 70000U
+#endif
 #define LIMITSTEP_MAXIMUM_RANGE 3000U
 
 #define MOTOR_WAIT_TIME 50U // 30default
