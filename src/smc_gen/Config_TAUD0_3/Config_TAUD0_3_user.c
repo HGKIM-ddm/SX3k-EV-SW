@@ -101,6 +101,7 @@ void r_Config_TAUD0_3_interrupt(void)
     TIMER_1MS(MotorRunTime);
     TIMER_1MS(IGNOffCheck);
     TIMER_1MS(SleepGuard);
+    TIMER_1MS(FaultTimer);
     //Extra Timer
     #ifdef UDS
     uds_1ms++;     
