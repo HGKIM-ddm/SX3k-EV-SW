@@ -1,14 +1,14 @@
 #include "Fault_Check.h"
 #include "Service.h"
 
-static uint8_t      fault_prev   = 0U;   /* 직전 확정 상태 (1 = Low 확정)          */
-static uint8_t      fault_deb    = 0U;   /* 디바운스 카운터                        */
-static uint8_t      fault_judged = 0U;   /* 1 = 이번 사이클에서 이미 분류함         */
+static uint8_t      fault_prev           = 0U;   /* 직전 확정 상태 (1 = Low 확정)   */
+static uint8_t      fault_debounce_count = 0U;   /* 디바운스 카운터                 */
+static uint8_t      fault_judged         = 0U;   /* 1 = 이번 사이클에서 이미 분류함 */
  
-static unsigned int fault_oc     = NO_ERROR;
-static unsigned int fault_ol     = NO_ERROR;
-static uint16_t     fault_latency_ms = 0U;
-static uint16_t     fault_vbat       = 0U;
+static unsigned int fault_over_current   = NO_ERROR;
+static unsigned int fault_open_load      = NO_ERROR;
+static uint16_t     fault_latency_ms     = 0U;
+static uint16_t     fault_battery_adc    = 0U;
  
 /***********************************************************************************************************************
  * Function Name: FaultCheck_OnMotorStart
@@ -17,8 +17,8 @@ static uint16_t     fault_vbat       = 0U;
  ***********************************************************************************************************************/
 void FaultCheck_OnMotorStart(void)
 {
-    fault_prev = 0U;
-    fault_deb  = 0U;
+    fault_prev           = 0U;
+    fault_debounce_count = 0U;
  
     G_Timer1ms.MotorRunTime         = 0U;
     G_Timer1msFlag.MotorRunTimeFlag = 1U;
@@ -31,8 +31,8 @@ void FaultCheck_OnMotorStart(void)
  ***********************************************************************************************************************/
 void FaultCheck_OnMotorStop(void)
 {
-    fault_prev = 0U;
-    fault_deb  = 0U;
+    fault_prev           = 0U;
+    fault_debounce_count = 0U;
  
     G_Timer1msFlag.MotorRunTimeFlag = 0U;
     G_Timer1ms.MotorRunTime         = 0U;
@@ -45,21 +45,21 @@ void FaultCheck_OnMotorStop(void)
  ***********************************************************************************************************************/
 void FaultCheck_Clear(void)
 {
-    fault_oc     = NO_ERROR;
-    fault_ol     = NO_ERROR;
-    fault_judged = 0U;
-    fault_prev   = 0U;
-    fault_deb    = 0U;
+    fault_over_current   = NO_ERROR;
+    fault_open_load      = NO_ERROR;
+    fault_judged         = 0U;
+    fault_prev           = 0U;
+    fault_debounce_count = 0U;
 }
  
 unsigned int FaultCheck_GetOverCurrent(void)
 {
-    return fault_oc;
+    return fault_over_current;
 }
  
 unsigned int FaultCheck_GetOpenLoad(void)
 {
-    return fault_ol;
+    return fault_open_load;
 }
  
 uint16_t FaultCheck_GetLatency(void)
@@ -67,9 +67,9 @@ uint16_t FaultCheck_GetLatency(void)
     return fault_latency_ms;
 }
 
-uint16_t FaultCheck_GetVbat(void)
+uint16_t FaultCheck_GetBatteryAdc(void)
 {
-     return fault_vbat;
+     return fault_battery_adc;
 }
 
 uint8_t FaultCheck_IsFaultActive(void)
@@ -82,8 +82,8 @@ uint8_t FaultCheck_IsFaultActive(void)
  * Description  : nFAULT 하강에지를 감시하고 지연시간으로 원인을 분류한다.
  * Called By    : App_HwCheck (1 ms 주기)
  *
- *  ※ 지연시간에는 디바운스 FAULT_DEBOUNCE_CNT(=2 ms) 가 포함된다.
- *    경계 30 ms 대비 무시 가능한 크기다.
+ *  ※ 지연시간에는 디바운스 FAULT_DEBOUNCE_COUNT(=2 ms) 가 포함된다.
+ *    경계 20 ms(FAULT_SHORT_OPEN_BOUNDARY) 대비 무시 가능한 크기다.
  ***********************************************************************************************************************/
 void FaultCheck_Sample(void)
 {
@@ -92,8 +92,8 @@ void FaultCheck_Sample(void)
     /* 정지/홀딩 구간은 평가하지 않는다 (전기각 0/90/180/270 도 OL 오검출 방지) */
     if (motor_start != ON)
     {
-        fault_prev = 0U;
-        fault_deb  = 0U;
+        fault_prev           = 0U;
+        fault_debounce_count = 0U;
         return;
     }
  
@@ -101,7 +101,7 @@ void FaultCheck_Sample(void)
      * 이 구간의 처리는 Error_CheckVoltage() 가 담당한다. */
     if ((AAFx_Low_Volt == UNDER_VOLTAGE) || (AAFx_Over_Volt == OVER_VOLTAGE))
     {
-        fault_deb = 0U;
+        fault_debounce_count = 0U;
         return;
     }
  
@@ -109,8 +109,8 @@ void FaultCheck_Sample(void)
  
     if (now == 0U)
     {
-        fault_deb  = 0U;
-        fault_prev = 0U;
+        fault_debounce_count = 0U;
+        fault_prev           = 0U;
         return;
     }
  
@@ -119,9 +119,9 @@ void FaultCheck_Sample(void)
         return;
     }
  
-    fault_deb++;
+    fault_debounce_count++;
  
-    if (fault_deb < FAULT_DEBOUNCE_CNT)
+    if (fault_debounce_count < FAULT_DEBOUNCE_COUNT)
     {
         return;
     }
@@ -133,17 +133,17 @@ void FaultCheck_Sample(void)
         return;
     }
  
-    fault_judged     = 1U;
-    fault_latency_ms = (uint16_t)G_Timer1ms.MotorRunTime;
-    fault_vbat       = (uint16_t)bat_adc;    /* 폴트 순간 ADC (평균 아님) */
+    fault_judged      = 1U;
+    fault_latency_ms  = (uint16_t)G_Timer1ms.MotorRunTime;
+    fault_battery_adc = (uint16_t)bat_adc;    /* 폴트 순간 ADC (평균 아님) */
  
-    if (fault_latency_ms < FAULT_OCP_OL_BOUNDARY)
+    if (fault_latency_ms < FAULT_SHORT_OPEN_BOUNDARY)
     {
-        fault_oc = OVER_CURRENT;       /* tOCP 2 us  : 즉시 → 단락  */
+        fault_over_current = OVER_CURRENT;   /* tOCP 2 us  : 즉시 → 단락  */
     }
     else
     {
-        fault_ol = MOTOR_FAULT;        /* tOL 65 ms  : 지연 → 단선  */
+        fault_open_load = MOTOR_FAULT;       /* tOL 65 ms  : 지연 → 단선  */
     }
 }
 

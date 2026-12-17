@@ -176,8 +176,8 @@
 #define MOTOR_STALL 1U
 #define MOTOR_FAULT 0x100U
 
-#define FAULT_OCP_OL_BOUNDARY   (20U)   /* ms. tOCP 2us / tOL 65ms 사이       */
-#define FAULT_DEBOUNCE_CNT       (2U)   /* 1ms x 2 연속 Low 이어야 에지 확정   */
+#define FAULT_SHORT_OPEN_BOUNDARY (20U)   /* ms. 단락(tOCP 2us) / 단선(tOL 65ms) 경계 */
+#define FAULT_DEBOUNCE_COUNT       (2U)   /* 1ms x 2 연속 Low 이어야 에지 확정       */
 #define FAULT_TIMER_10_SEC       (10000U) /* ms. 단락/단선 10초 동안 10회 판정 */
 
 //For Torque Count Test
