@@ -10,9 +10,9 @@ static void Step_LoadData(void)
 	AAFx_Position_Status = position_status_memory_read;
 	AAFx_InitStatus = AAFx_InitStatus_memory_read;
 	limit_step_position = limit_memory_read;
-	evrdy_on_flag = Initial_memory_read;
+	position_init_complete = position_init_complete_memory_read;
 	DTC_Status |= DTC_memory_read;
-	power_chk = power_chk_memory_read;
+	shutdown_state = shutdown_state_memory_read;
 	First_Powerchk = First_Powerchk_memory_read;
 }
 
@@ -43,12 +43,12 @@ static void Step_Check(void)
         (limit_step_position  >  LIMITSTEP_MAXIMUM_RANGE)                   || 
         
         /* 4. 시스템 상태 및 통신 에러 플래그 체크 */
-        (evrdy_on_flag        == OFF)                                       ||
+        (position_init_complete == OFF)                                     ||
         (AAF_Tx_Position      == UNKOWN_POSITION)                           || 
         (AAFx_InitStatus      == ABNORMAL_FINISHED_INITIALIZATION)          ||
         (AAFx_Position_Status == FlapMoving_Status)                         ||
         (AAFx_Position_Status == Unknown_Status)                            ||
-        (power_chk            == Shutdown_Check)							
+        (shutdown_state       == SHUTDOWN_STATE_ERROR)							
 
     ) ? 1U : 0U;
 
@@ -65,7 +65,7 @@ static void Step_Check(void)
 			// AAF_Tx_Position = OPEN;
 			// AAFx_Position_Status = Open_Status;
 			AAFx_InitStatus = NORMAL_FINISHED_INITIALIZATION;
-			evrdy_on_flag = ON;
+			position_init_complete = ON;
 			aaf_action_complete_chk = FLAP_STOP;
 			antipinch_previous_action = ANTIWAIT;
 		}
@@ -76,7 +76,7 @@ static void Step_Check(void)
 			// AAF_Tx_Position = CLOSE;
 			// AAFx_Position_Status = Close_Status;
 			AAFx_InitStatus = NORMAL_FINISHED_INITIALIZATION;
-			evrdy_on_flag = ON;
+			position_init_complete = ON;
 			aaf_action_complete_chk = FLAP_STOP;
 			antipinch_previous_action = ANTIWAIT;
 		}
@@ -104,8 +104,7 @@ void Re_Init(void)
 	step_position_close = 0U;
 	lin_aaf_command = OPEN;
 	Diag_Mode = 0U;
-	Diag_Mode_chk = 0U;
-	evrdy_on_flag = OFF;
+	position_init_complete = OFF;
 	antipinch_action_on = OFF;
 	antipinch_step = 0U;
 	G_Timer1msFlag.AntipinchCheckFlag = 0U;
@@ -154,53 +153,58 @@ void Re_InitRequest(void)
  ***********************************************************************************************************************/
 void Step_InitAndCheck(void)
 {
-    /* Sleep 시퀀스 진행 중(Wake 보류)에는 복원 금지 : Wake 판단 전 위치 미확정 정보 보존 */
-    if ((IGN_Chk == 2U) && (LDCRdy == 0x01U) && (lin_bus_inactive_flag == OFF))
+    /* 정상 종료 대기 중 Ready 재수신 : 백업 위치 복원
+       Sleep 시퀀스 진행 중(Wake 보류)에는 복원 금지 : Wake 판단 전 위치 미확정 정보 보존 */
+    if ((normal_shutdown_wait == ON) && (LDCRdy == 0x01U) && (lin_bus_inactive_flag == OFF))
     {
-        Position_Temporary_read();
-        G_Timer1msFlag.IGNOffCheckFlag = 0U;
-        G_Timer1ms.IGNOffCheck = 0U;
-        IGN_Chk = 1U;
+        Position_Temporary_read();                      /* normal_shutdown_wait = OFF */
+        G_Timer1msFlag.LdcOffTimeFlag = 0U;
+        G_Timer1ms.LdcOffTime = 0U;
+        ldc_state = LDC_STATE_READY;
     }
 
-    /* LDCRdy 1 -> 0 : 300ms 동안 마스터 명령 수행 후 명령 무시 + Initial value 송신 */
-    if ((IGN_Chk == 1U) && (LDCRdy == 0x00U))
+    /* Ready 수신 이력 있음 + 정상 종료 대기 아님 */
+    if ((ldc_state != LDC_STATE_NOT_READY) && (normal_shutdown_wait == OFF))
     {
-        G_Timer1msFlag.IGNOffCheckFlag = 1U;
-
-        if (G_Timer1ms.IGNOffCheck >= LDC_OFF_IGNORE_TIME)
+        if (LDCRdy == 0x00U)
         {
-            G_Timer1msFlag.IGNOffCheckFlag = 0U;
-            G_Timer1ms.IGNOffCheck = LDC_OFF_IGNORE_TIME;   /* 포화 : 재진입 방지 */
-
-            /* Sleep 시퀀스 중(lin_bus_inactive_flag ON)에는 보류 : Sleep 최종 제어로 확정된 위치를
-               Sleep_Wakeup 이 판단하기 전에 Initial value 로 덮어 위치 미확정 -> 불필요한 Re_Init 되는 것 방지.
-               (MCU 전원 차단 시에는 Sleep_Execute 가 저장, 리셋 없는 Wake 시에는 Wake 후 다음 루프에서 저장) */
-            if ((motor_start == OFF) &&
-                (lin_bus_inactive_flag == OFF) &&
-                (AAFx_Position_Status != FlapMoving_Status) &&
-                (AAFx_InitStatus != DURING_INITIALIZATION))
+            /* LDCRdy 1 -> 0 : 300ms 동안 마스터 명령 수행 후 명령 무시 + Initial value 송신 */
+            if (G_Timer1ms.LdcOffTime < LDC_OFF_IGNORE_TIME)
             {
-                Position_Temporary_write();
-                IGN_Chk = 2U;
+                G_Timer1msFlag.LdcOffTimeFlag = 1U;
+                ldc_state = LDC_STATE_OFF_COMMAND_ACCEPT;
+            }
+            else
+            {
+                G_Timer1msFlag.LdcOffTimeFlag = 0U;
+                G_Timer1ms.LdcOffTime = LDC_OFF_IGNORE_TIME;   /* 포화 : 재진입 방지 */
+                ldc_state = LDC_STATE_OFF_COMMAND_IGNORE;
+
+                /* Sleep 시퀀스 중(lin_bus_inactive_flag ON)에는 보류 : Sleep 최종 제어로 확정된 위치를
+                   Sleep_Wakeup 이 판단하기 전에 Initial value 로 덮어 위치 미확정 -> 불필요한 Re_Init 되는 것 방지.
+                   (MCU 전원 차단 시에는 Sleep_Execute 가 저장, 리셋 없는 Wake 시에는 Wake 후 다음 루프에서 저장) */
+                if ((motor_start == OFF) &&
+                    (lin_bus_inactive_flag == OFF) &&
+                    (AAFx_Position_Status != FlapMoving_Status) &&
+                    (AAFx_InitStatus != DURING_INITIALIZATION))
+                {
+                    Position_Temporary_write();         /* normal_shutdown_wait = ON */
+                }
             }
         }
-    }
-    else if ((IGN_Chk == 1U) && (LDCRdy == 0x01U))
-    {
-        G_Timer1msFlag.IGNOffCheckFlag = 0U;
-        G_Timer1ms.IGNOffCheck = 0U;                       /* Ready 유지 중 리셋 */
-    }
-    else
-    {
-        /* invalid */
+        else
+        {
+            G_Timer1msFlag.LdcOffTimeFlag = 0U;
+            G_Timer1ms.LdcOffTime = 0U;                    /* Ready 유지 중 리셋 */
+            ldc_state = LDC_STATE_READY;
+        }
     }
 
-    if ((step_check_flag == 0U) && (LDCRdy == 0x01U))
+    if ((step_check_state == STEP_CHECK_WAIT) && (LDCRdy == 0x01U))
     {
         FDL_Read();
         Step_LoadData();
-        IGN_Chk = 1U;
+        ldc_state = LDC_STATE_READY;
 
         G_Timer1msFlag.MotorStepCheckFlag = 1U;
 
@@ -208,21 +212,21 @@ void Step_InitAndCheck(void)
         {
             Step_Check();   
 
-            /* 이전 종료 상태(power_chk) 판정 완료 → 런타임 값은 '이번 사이클 미종료'로 전환.
-               초기화 실패로 step_check_flag 가 2 가 되지 않아도 MCU_Sleep 이 정상 수행되도록 함 */
-            power_chk = Shutdown_Check;
+            /* 이전 종료 상태(shutdown_state) 판정 완료 → 런타임 값은 '이번 사이클 미종료'로 전환.
+               초기화 실패로 step_check_state 가 STEP_CHECK_SAVED 가 되지 않아도 MCU_Sleep 이 정상 수행되도록 함 */
+            shutdown_state = SHUTDOWN_STATE_ERROR;
 
             G_Timer1msFlag.MotorStepCheckFlag = 0U;
             G_Timer1ms.MotorStepCheck = 50U;
-            step_check_flag = 1U;
+            step_check_state = STEP_CHECK_DONE;
         }
 	}	
 
-	if ((step_check_flag == 1U) && (AAFx_InitStatus == NORMAL_FINISHED_INITIALIZATION))
+	if ((step_check_state == STEP_CHECK_DONE) && (AAFx_InitStatus == NORMAL_FINISHED_INITIALIZATION))
 	{
-		power_chk = Shutdown_Check;
+		shutdown_state = SHUTDOWN_STATE_ERROR;
 		FDL_Write();
-		step_check_flag = 2U;
+		step_check_state = STEP_CHECK_SAVED;
 	}
 
     /* 리셋 없는 Wake 후 위치 미확정 : LDCRdy = 1 수신 시 위치 초기화 (사양 3.6 / 5.2.6 / 5.3.12)

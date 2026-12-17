@@ -53,8 +53,7 @@ static uint8_t Lin_ParseUiCommand(void)
 
         /* 초기화 관련 상태 정리. 주행 중에도 걸릴 수 있으므로 이전 주행 명령을 지운다.
          * AAF2 / AAF3 는 CONFIG_AAF_INDEX = AAF_1 빌드에서 소비처가 없어 건드리지 않는다. */
-        wake_up_motor_range_init_chk = 0U;
-        evrdy_on_flag                = OFF;
+        position_init_complete       = OFF;
         AAF1_TargetPosition          = UNKOWN_POSITION;
 
         Re_Init();
@@ -481,31 +480,24 @@ void Lin_TxCheck(void)
     {
     case CLOSE:
         AAF_Tx_Position_LIN = 0x00U;
-        Diag_Mode_chk = 0U;
         break;
     case OPEN_1ST:
         AAF_Tx_Position_LIN = 0x01U;
-        Diag_Mode_chk = 0U;
         break;
     case OPEN_2ND:
         AAF_Tx_Position_LIN = 0x02U;
-        Diag_Mode_chk = 0U;
         break;
     case OPEN:
         AAF_Tx_Position_LIN = 0x03U;
-        Diag_Mode_chk = 0U;
         break;
     case DIAG_MODE_OPEN:
         AAF_Tx_Position_LIN = 0x04U;
-        Diag_Mode_chk = 1U;
         break;
     case DIAG_MODE_CLOSE:
         AAF_Tx_Position_LIN = 0x05U;
-        Diag_Mode_chk = 1U;
         break;
     case DIAG_MODE_AUTO:
         AAF_Tx_Position_LIN = 0x06U;
-        Diag_Mode_chk = 1U;
         break;
     case UNKOWN_POSITION:
         AAF_Tx_Position_LIN = 0x07U;
@@ -555,8 +547,6 @@ void Lin_BusCheck(void)
 
         G_Timer1msFlag.SleepGuardFlag = 0U;
         G_Timer1ms.SleepGuard = 0U;
-
-        wake_up_motor_range_init_chk = 0U;
 
         /* 수정된 부분: 초기화가 안 끝났다면 WAITING으로 덮어쓰는 것을 방지 */
         if (AAFx_InitStatus != NORMAL_FINISHED_INITIALIZATION)

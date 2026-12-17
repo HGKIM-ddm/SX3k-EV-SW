@@ -158,8 +158,6 @@ static void Operate_SetupAutoAction(void)
  ***********************************************************************************************************************/
 static void Operate_Process(void)
 {
-    Operating_flag = 1U;
-    
     if ((aaf_action == OPEN) || (aaf_action == CLOSE) || 
         (aaf_action == OPEN_1ST) || (aaf_action == OPEN_2ND))
     {
@@ -608,8 +606,6 @@ static void Operate_Finish(void)
 	G_Timer1msFlag.StallCheckFlag = 0U; // test
 	G_Timer1msFlag.InitCheckFlag = 0U;						  // test
 	G_Timer1ms.InitCheck = 0U;							  // test
-
-    Operating_flag = 0U;
 
 	if (aaf_action == DIAG_MODE_AUTO)
 	{

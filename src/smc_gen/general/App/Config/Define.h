@@ -316,8 +316,20 @@
 #define RH_TYPE 0U
 #define LH_TYPE 1U
 
-#define Shutdown_Check 0U
-#define Normal_Shutdown 1U
+/* 종료 상태 (shutdown_state). Flash 저장값이므로 값 변경 금지 */
+#define SHUTDOWN_STATE_ERROR  0U   /* 미종료 : 지금 전원이 끊기면 비정상 종료 */
+#define SHUTDOWN_STATE_NORMAL 1U   /* MCU_Sleep 까지 정상 종료 */
+
+/* LDCRdy 신호 상태 (ldc_state) */
+#define LDC_STATE_NOT_READY           0U   /* 전원 인가 후 Ready 수신 이력 없음 */
+#define LDC_STATE_READY               1U   /* LDCRdy = 1 */
+#define LDC_STATE_OFF_COMMAND_ACCEPT  2U   /* LDCRdy 1 -> 0 수신, 300ms 동안 마스터 명령 수행 */
+#define LDC_STATE_OFF_COMMAND_IGNORE  3U   /* 300ms 경과 : 명령 무시 (진행 중 구동 완료 후 위치 백업) */
+
+/* 위치 정보 점검 단계 (step_check_state) */
+#define STEP_CHECK_WAIT               0U   /* 이번 전원 사이클 Flash 미로드 */
+#define STEP_CHECK_DONE               1U   /* Flash 로드 + Step_Check 완료 */
+#define STEP_CHECK_SAVED              2U   /* 이번 사이클 위치 초기화 정상 완료 후 Flash 저장 */
 
 #define Memory_Range_Init 0U
 #define Memory_Range_Break 15U

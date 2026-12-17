@@ -6,9 +6,9 @@ static uint8_t Sleep_Stall = OFF;
 static uint8_t Sleep_AbortOnFault(void)
 {
     /* 초기화 최종 실패(Abnormal) : Sleep 최종 구동 없이 위치 미확정 저장 -> 다음 시동 재초기화
-       시동 OFF 초기값 송신 중(IGN_Chk 2)이면 InitStatus 가 덮여 있으므로 보관값으로 판단 */
+       정상 종료 대기 중(normal_shutdown_wait)이면 InitStatus 가 덮여 있으므로 보관값으로 판단 */
     uint8_t abnormal = ((AAFx_InitStatus == ABNORMAL_FINISHED_INITIALIZATION) ||
-                        ((IGN_Chk == 2U) && (AAFx_InitStatus_Temporary == ABNORMAL_FINISHED_INITIALIZATION))) ? 1U : 0U;
+                        ((normal_shutdown_wait == ON) && (AAFx_InitStatus_Temporary == ABNORMAL_FINISHED_INITIALIZATION))) ? 1U : 0U;
 
     if ((AAFx_Motor_Fault   == 0U)       &&
         (abnormal           == 0U)       &&
@@ -84,7 +84,7 @@ static void Sleep_ParsingCommand(void)
 {
     if (AAF_LINOut == 0x00U)
     {
-        if (IGN_Chk == 0U)
+        if (ldc_state == LDC_STATE_NOT_READY)
         {
             sleep_step = 8U;
         }
@@ -416,15 +416,14 @@ static void Sleep_Execute(void)
         }
 
         if ((AAF_LINOut == 0x00U) &&
-            ((IGN_Chk == 1U) || (IGN_Chk == 2U)) &&
+            (ldc_state != LDC_STATE_NOT_READY) &&
             (motor_start == OFF) &&
             (AAF_Tx_Position != UNKOWN_POSITION) &&
             (AAFx_Position_Status != Unknown_Status) &&
             (AAFx_Position_Status != FlapMoving_Status) &&
             (AAFx_InitStatus == NORMAL_FINISHED_INITIALIZATION))
         {
-            Position_Temporary_write();
-            IGN_Chk = 2U;
+            Position_Temporary_write();             /* normal_shutdown_wait = ON */
         }
 
         MCU_Sleep();
@@ -526,7 +525,7 @@ static void MCU_ForceOff(void)
 
     Motor_Off();
 
-    power_chk = Normal_Shutdown;
+    shutdown_state = SHUTDOWN_STATE_NORMAL;
 
     Sleep_ExternalOff();
     Sleep_PortConfig();
@@ -640,7 +639,7 @@ void Sleep_Mode(void)
  ***********************************************************************************************************************/
 void MCU_Sleep(void)
 {
-    if (power_chk == Normal_Shutdown)
+    if (shutdown_state == SHUTDOWN_STATE_NORMAL)
     {
         return;
     }
@@ -652,13 +651,13 @@ void MCU_Sleep(void)
     }
 
     // 1. 종료 상태 플래그 설정
-    power_chk = Normal_Shutdown;
+    shutdown_state = SHUTDOWN_STATE_NORMAL;
     First_Powerchk = 1U;
 
     // 2. 필요 시 플래시 메모리에 데이터 저장
-    //    - 2 : 이번 사이클 초기화 정상 완료 → 정상 값 저장
-    //    - 1 : FDL 읽음 + 초기화 미완료(실패/FS) → 미확정 상태 저장 → 다음 IG ON 재초기화
-    if ((step_check_flag == 2U) || (step_check_flag == 1U))
+    //    - SAVED : 이번 사이클 초기화 정상 완료 → 정상 값 저장
+    //    - DONE  : FDL 읽음 + 초기화 미완료(실패/FS) → 미확정 상태 저장 → 다음 IG ON 재초기화
+    if ((step_check_state == STEP_CHECK_SAVED) || (step_check_state == STEP_CHECK_DONE))
     {
         FDL_Write();
     }
@@ -706,7 +705,7 @@ void Sleep_Wakeup(void)
         G_Timer1ms.InitFailCheck = 0U;
 
         /* 3. 이번 사이클 미종료 상태로 복귀 */
-        power_chk = Shutdown_Check;
+        shutdown_state = SHUTDOWN_STATE_ERROR;
 
         /* 4. 모터 정지 및 동작 상태 초기화 */
         Motor_Off();
@@ -734,8 +733,8 @@ void Sleep_Wakeup(void)
             AAFx_InitStatus      = DURING_INITIALIZATION;
 
             /* 이번 사이클 Step_Check 완료 이후면 재초기화 요청.
-               (step_check_flag == 0 이면 기존 IG ON 경로(Step_InitAndCheck -> Step_Check)가 처리) */
-            if (step_check_flag != 0U)
+               (step_check_state == STEP_CHECK_WAIT 이면 기존 IG ON 경로(Step_InitAndCheck -> Step_Check)가 처리) */
+            if (step_check_state != STEP_CHECK_WAIT)
             {
                 ldc_reinit_wait_flag = ON;
             }

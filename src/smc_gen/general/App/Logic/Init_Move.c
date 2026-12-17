@@ -303,10 +303,9 @@ static void InitMove_Cycle2(void)
         G_Timer1msFlag.InitMoveFlag = 1U;
         if (G_Timer1ms.InitMove >= 500U)
         {
-			wake_up_motor_range_init_chk = COMPLETE;
 			G_Timer1msFlag.InitMoveFlag = 0U;
 			G_Timer1ms.InitMove = 0U;
-			evrdy_on_flag = ON;
+			position_init_complete = ON;
 			motor_Short_chk_count = 0U;
 			motor_Open_chk_count = 0U;
 			init_move_step = 19U;
