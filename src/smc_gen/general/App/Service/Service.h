@@ -1,10 +1,11 @@
-#ifndef Service_H
-#define Service_H
+#ifndef SERVICE_H
+#define SERVICE_H
 
 #include "Config.h"
 #include "Dio.h"
 #include "Drv8434a.h"
 #include "Adc_Check.h"
+#include "Voltage_Check.h"
 #include "Stall_Check.h"
 
 #include "AntiPinch.h"
@@ -14,6 +15,7 @@
 #include "Init_Move.h"
 #include "Limp_Home.h"
 #include "Lin_Check.h"
+#include "Ldc_Check.h"
 #include "Sleep.h"
 #include "Motor.h"
 #include "Operating_Mode.h"

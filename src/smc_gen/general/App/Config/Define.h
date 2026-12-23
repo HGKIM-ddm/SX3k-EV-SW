@@ -90,7 +90,6 @@
 #define CONFIG_AAF_INDEX AAF_1
 #define CONFIG_AAF_TOTAL AAFx1
 #define CONFIG_SENSOR_TOTAL SENSOR_NO
-#define LDC_OFF_IGNORE_TIME 300U
 
 #else
 // error
@@ -159,7 +158,6 @@
 #define COMPLETE 1U
 #define NO_ERROR 0U
 #define ERROR 1U
-#define Initial_Value 0U
 
 /***********************************************************************************************************************
  * 3. Motor Defines 
@@ -174,11 +172,15 @@
 
 #define MOTOR_NORMAL 0U
 #define MOTOR_STALL 1U
-#define MOTOR_FAULT 0x100U
 
-#define FAULT_OCP_OL_BOUNDARY   (20U)   /* ms. tOCP 2us / tOL 65ms 사이       */
-#define FAULT_DEBOUNCE_CNT       (2U)   /* 1ms x 2 연속 Low 이어야 에지 확정   */
-#define FAULT_TIMER_10_SEC       (10000U) /* ms. 단락/단선 10초 동안 10회 판정 */
+#define FAULT_SHORT_OPEN_BOUNDARY (20U)   /* ms. 단락(tOCP 2us) / 단선(tOL 65ms) 경계 */
+#define FAULT_DEBOUNCE_COUNT       (2U)   /* 1ms x 2 연속 Low 이어야 에지 확정       */
+#define FAULT_CLEAR_DELAY          (200U)  /* ms. 검출 후 드라이버 Fault 해제 펄스까지      */
+#define FAULT_RETRY_JUDGE_TIME     (1000U) /* ms. 검출 후 재판정까지                       */
+#define FAULT_COOLING_RECHECK_TIME (100U)  /* ms. 정지 중 nFAULT Low(과열) 재확인 주기     */
+#define FAULT_WINDOW_TIME          (10000U)/* ms. 회로 단락 / 모터 에러 10초 동안 10회 판정 */
+#define FAULT_CONFIRM_COUNT        (10U)   /* 회로 단락 / 모터 에러 확정 횟수               */
+#define CIRCUIT_OPEN_CONFIRM_COUNT (10U)   /* 회로 단선 확정 Flash 접근 실패 횟수 (D/C 누적) */
 
 //For Torque Count Test
 #define TRQ_COUNT_BUF_SIZE   (3000U)
@@ -194,12 +196,12 @@
 #define DIAG_MODE_OPEN 4U
 #define DIAG_MODE_CLOSE 5U
 #define DIAG_MODE_AUTO 6U
-#define UNKOWN_POSITION 7U
+#define UNKNOWN_POSITION 7U
 
-#define Unknown_Status 0U
-#define Open_Status 1U
-#define Close_Status 2U
-#define FlapMoving_Status 3U
+#define UNKNOWN_STATUS 0U
+#define OPEN_STATUS 1U
+#define CLOSE_STATUS 2U
+#define FLAP_MOVING_STATUS 3U
 
 #define FLAP_START 0U
 #define FLAP_MOVING 1U
@@ -243,16 +245,16 @@
 /***********************************************************************************************************************
  * 5. ADC & Voltage Thresholds Defines
 ***********************************************************************************************************************/
-#define ADC_UNDER_VOLTAGE_7V 618U	 
-#define ADC_UNDER_VOLTAGE_8_5V 764U	 //714
-#define ADC_UNDER_VOLTAGE_9V 814U
+#define ADC_LOW_VOLTAGE_7V 618U	 
+#define ADC_LOW_VOLTAGE_8_5V 764U	 //714
+#define ADC_LOW_VOLTAGE_9V 814U
 #define ADC_VOLTAGE_10V 914U   
 #define ADC_VOLTAGE_10_5V 964U 
 #define ADC_VOLTAGE_14V 1313U	
 #define ADC_VOLTAGE_15V 1412U
-#define ADC_OVER_VOLTAGE_16V 1512U	 
-#define ADC_OVER_VOLTAGE_16_5V 1561U //1611
-#define ADC_OVER_VOLTAGE_18V 1710U	 
+#define ADC_HIGH_VOLTAGE_16V 1512U	 
+#define ADC_HIGH_VOLTAGE_16_5V 1561U //1611
+#define ADC_HIGH_VOLTAGE_18V 1710U	 
 
 #define LOW_VOLTAGE 1U
 #define NORMAL_VOLTAGE 2U
@@ -296,15 +298,20 @@
 #define AAF_CIRCUIT_SHORT 1U
 #define UNDER_VOLTAGE 1U
 #define OVER_VOLTAGE 1U
-#define OVER_CURRENT 0x800U
 #define HIGH_TEMPERATURE 0x200U
+
+/* DTC_Status 비트 (Flash 저장값이므로 값 변경 금지) */
+#define DTC_BIT_CIRCUIT_SHORT   0x04U
+#define DTC_BIT_MOTOR_FAULT     0x10U
+#define DTC_BIT_LOW_VOLTAGE     0x20U
+#define DTC_BIT_HIGH_VOLTAGE    0x40U
 
 #define OPEN_CIRCUIT 1U
 #define SHORT_CIRCUIT_BATTERY 1U
 #define SHORT_CIRCUIT_GROUND 1U
-#define No_ErrorStatus 0U
-#define Open_ErrorStatus 1U
-#define Close_ErrorStatus 2U
+#define NO_ERROR_STATUS 0U
+#define OPEN_ERROR_STATUS 1U
+#define CLOSE_ERROR_STATUS 2U
 
 // --- Sensors & Types ---
 #define SENSOR_NO 0U
@@ -316,13 +323,19 @@
 #define RH_TYPE 0U
 #define LH_TYPE 1U
 
-#define Shutdown_Check 0U
-#define Normal_Shutdown 1U
+/* 종료 상태 (shutdown_state). Flash 저장값이므로 값 변경 금지 */
+#define SHUTDOWN_STATE_ERROR  0U   /* 미종료 : 지금 전원이 끊기면 비정상 종료 */
+#define SHUTDOWN_STATE_NORMAL 1U   /* MCU_Sleep 까지 정상 종료 */
 
-#define Memory_Range_Init 0U
-#define Memory_Range_Break 15U
+/* 위치 정보 점검 단계 (step_check_state) */
+#define STEP_CHECK_WAIT               0U   /* 이번 전원 사이클 Flash 미로드 */
+#define STEP_CHECK_DONE               1U   /* Flash 로드 + Step_Check 완료 */
+#define STEP_CHECK_SAVED              2U   /* 이번 사이클 위치 초기화 정상 완료 후 Flash 저장 */
 
-#define ADC_Detect_Time 3000U
+#define MEMORY_RANGE_INIT 0U
+#define MEMORY_RANGE_BREAK 15U
+
+#define VOLT_CHECKING_OPEN_TIME 3000U   /* ms. 저/고전압 Open 판정 시간 (사양 : 각 threshold 판단은 3초 내) */
 
 /***********************************************************************************************************************
  * 9. High Speed Mode (EV)

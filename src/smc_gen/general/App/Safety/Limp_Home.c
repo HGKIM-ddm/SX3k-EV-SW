@@ -11,9 +11,9 @@ void LimpHome_Abort(void)
 {
     if (LIMP_HOME_step != 0U)
     {
-        lin_aaf_command      = UNKOWN_POSITION;
-        AAF_Tx_Position      = UNKOWN_POSITION;
-        AAFx_Position_Status = Unknown_Status;
+        lin_aaf_command      = UNKNOWN_POSITION;
+        AAF_Tx_Position      = UNKNOWN_POSITION;
+        AAFx_Position_Status = UNKNOWN_STATUS;
         AAFx_InitStatus      = DURING_INITIALIZATION;
         reinit_request_flag  = ON;
     }
@@ -24,37 +24,45 @@ void LimpHome_Abort(void)
  * Function Name: LimpHome_UpdateCount
  * Description  : LIN 통신 상태에 따라 Limp Home 카운터를 증감시킴.
  *                - 정상 통신 시 4 감소, 에러 발생 시 2 증가.
- *                - 진단은 9V~16V 전압 범위 및 IGN ON 500ms 이후에만 수행됨.
+ *                - 진단 조건(LDCRdy 1 + 500ms 이후, 9V~16V)은 Error_Check 가 판단한 뒤 호출한다.
+ * Called By    : Error_Check
  ***********************************************************************************************************************/
 void LimpHome_UpdateCount(void)
 {
-    /* 진단 조건: 9V ~ 16V 사이의 전압 */
-    if ((adc_avr >= ADC_UNDER_VOLTAGE_9V) && (adc_avr <= ADC_OVER_VOLTAGE_16V))
+    /* LIN 통신 에러 발생 시 카운트 증가 */
+    if (g_lin_error_flag == 1U)
     {
-        /* LIN 통신 에러 발생 시 카운트 증가 */
-        if (g_lin_error_flag == 1U)
+        g_lin_error_flag = 0U; // 플래그 소모
+        if (LIMP_HOME_Count <= 160U)
         {
-            g_lin_error_flag = 0U; // 플래그 소모
-            if (LIMP_HOME_Count <= 160U)
-            {
-                LIMP_HOME_Count += 2U;
-            }
+            LIMP_HOME_Count += 2U;
         }
-        /* LIN 통신 정상 수신 시 카운트 감소 */
-        else if (g_lin_comm_ok_flag == 1U)
-        {
-            g_lin_comm_ok_flag = 0U; // 플래그 소모
-            if (LIMP_HOME_Count > 0U)
-            {
-                LIMP_HOME_Count = (LIMP_HOME_Count >= 4U) ? (LIMP_HOME_Count - 4U) : 0U;
-            }
-        }
-
-		else
-		{
-			//invalid
-		}
     }
+    /* LIN 통신 정상 수신 시 카운트 감소 */
+    else if (g_lin_comm_ok_flag == 1U)
+    {
+        g_lin_comm_ok_flag = 0U; // 플래그 소모
+        if (LIMP_HOME_Count > 0U)
+        {
+            LIMP_HOME_Count = (LIMP_HOME_Count >= 4U) ? (LIMP_HOME_Count - 4U) : 0U;
+        }
+    }
+    else
+    {
+        //invalid
+    }
+}
+
+/***********************************************************************************************************************
+ * Function Name: LimpHome_ResetCount
+ * Description  : LDCRdy 1 이 아니면 LIMP Home 진단 안 함 + 카운트 초기화 (사양 3.6 : LDCRdy 500ms 이후 진단)
+ * Called By    : Error_Check
+ ***********************************************************************************************************************/
+void LimpHome_ResetCount(void)
+{
+    LIMP_HOME_Count    = 0U;
+    g_lin_error_flag   = 0U;
+    g_lin_comm_ok_flag = 0U;
 }
 
 void Limp_Home(void)
@@ -79,7 +87,7 @@ void Limp_Home(void)
 
 				G_Timer1msFlag.StallCheckFlag = ON;	 // test
 				motor_stall_flag = MOTOR_NORMAL; // stall reset
-				G_Timer1ms.StallTime = 0U;			 // stall reset
+				G_Timer1ms.Stall = 0U;			 // stall reset
 				LIMP_HOME_step = 1U;
 				G_Timer1msFlag.InitCheckFlag = 1U; // test
 			}
@@ -95,16 +103,16 @@ void Limp_Home(void)
 			Motor_Off();
 			G_Timer1msFlag.InitCheckFlag = 0U;
 			G_Timer1ms.InitCheck = 0U;
-			AAF_Tx_Position = UNKOWN_POSITION;
-			AAFx_Position_Status = Unknown_Status;
+			AAF_Tx_Position = UNKNOWN_POSITION;
+			AAFx_Position_Status = UNKNOWN_STATUS;
 			AAFx_InitStatus = DURING_INITIALIZATION;
 			aaf_step = FINISHED_OPERATE;
 			LIMP_HOME_step = 2U;
 		}
-		else if ((AAF_Tx_Position == OPEN) && (AAFx_Position_Status == Open_Status))
+		else if ((AAF_Tx_Position == OPEN) && (AAFx_Position_Status == OPEN_STATUS))
 		{
-			AAF_Tx_Position = UNKOWN_POSITION;
-			AAFx_Position_Status = Unknown_Status;
+			AAF_Tx_Position = UNKNOWN_POSITION;
+			AAFx_Position_Status = UNKNOWN_STATUS;
 			AAFx_InitStatus = DURING_INITIALIZATION;
 			aaf_step = FINISHED_OPERATE;
 			LIMP_HOME_step = 2U;
@@ -115,7 +123,7 @@ void Limp_Home(void)
 		}
 		break;
 	case 2:
-		if (AAFx_Position_Status == Open_Status)
+		if (AAFx_Position_Status == OPEN_STATUS)
 		{
 			FDL_Write();
 		}

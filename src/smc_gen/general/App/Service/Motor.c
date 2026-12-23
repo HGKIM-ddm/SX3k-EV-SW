@@ -70,13 +70,13 @@ static void Motor_ManageStartStatus(void)
 static void Motor_SoftStart(void)
 {
     // Development START
-    if ((AAF_Tx_Position != UNKOWN_POSITION) && (Diag_Mode == 0U)) 
+    if ((AAF_Tx_Position != UNKNOWN_POSITION) && (Diag_Mode == 0U)) 
     {
-        AAFx_Position_Status = FlapMoving_Status;
+        AAFx_Position_Status = FLAP_MOVING_STATUS;
     }
-    else if (AAF_Tx_Position == UNKOWN_POSITION)
+    else if (AAF_Tx_Position == UNKNOWN_POSITION)
     {
-        AAFx_Position_Status = Unknown_Status;
+        AAFx_Position_Status = UNKNOWN_STATUS;
     }
     else
     {
@@ -85,7 +85,7 @@ static void Motor_SoftStart(void)
     // Development END
 
     motor_wait_chk = ON;
-    G_Timer1msFlag.StallTimeFlag = ON;
+    G_Timer1msFlag.StallFlag = ON;
     G_Timer1msFlag.MotorAccelerationFlag = 1U;
     G_Timer1ms.MotorDelay = MOTOR_WAIT_TIME;
 }
@@ -232,8 +232,8 @@ void Motor_Off(void)
     Drv8434a_OFF();
 
     motor_start = OFF;
-    G_Timer1msFlag.StallTimeFlag = 0U;
-    G_Timer1ms.StallTime         = 0U;
+    G_Timer1msFlag.StallFlag = 0U;
+    G_Timer1ms.Stall             = 0U;
     
     ADC_TrqCountReset();
     

@@ -16,7 +16,7 @@
  *                  토크 STOP   : Byte4 = 0x3F, Byte5 = 0x0F  (모터만 정지, 모드 유지)
  *
  *                토크 목표값은 전용 변수 torque_test_position 에만 쓴다.
- *                AAF1_TargetPosition(정상 주행 명령용)을 경유하지 않으므로
+ *                lin_target_position(정상 주행 명령용)을 경유하지 않으므로
  *                일반 프레임이 토크 명령을 덮어쓰지 않는다.
  *
  *                ※ 이 명령들은 기능요구사양서에 정의된 신호가 아니다. 생산·개발 검증용이며
@@ -33,7 +33,7 @@ static uint8_t Lin_ParseUiCommand(void)
     /* ---------------- 위치 초기화 (Byte2 bit0) ---------------- */
     Re_Init_check = (unsigned int)(ID_chk_rxdata[2U] & 0x01U);
 
-    if (Re_Init_check == 0x01U)
+    if (Re_Init_check == ON)
     {
         Re_Init_check_flag = ON;
     }
@@ -49,13 +49,11 @@ static uint8_t Lin_ParseUiCommand(void)
 
         /* 토크 테스트 종료 */
         AAF_Maximum_Torque_Test_Mode = OFF;
-        torque_test_position         = UNKOWN_POSITION;
+        torque_test_position         = UNKNOWN_POSITION;
 
-        /* 초기화 관련 상태 정리. 주행 중에도 걸릴 수 있으므로 이전 주행 명령을 지운다.
-         * AAF2 / AAF3 는 CONFIG_AAF_INDEX = AAF_1 빌드에서 소비처가 없어 건드리지 않는다. */
-        wake_up_motor_range_init_chk = 0U;
-        evrdy_on_flag                = OFF;
-        AAF1_TargetPosition          = UNKOWN_POSITION;
+        /* 초기화 관련 상태 정리. 주행 중에도 걸릴 수 있으므로 이전 주행 명령을 지운다. */
+        position_init_complete       = OFF;
+        lin_target_position          = UNKNOWN_POSITION;
 
         Re_Init();
 
@@ -76,7 +74,7 @@ static uint8_t Lin_ParseUiCommand(void)
         {
         case 0x3BU: trq_pos = OPEN;            break;
         case 0x38U: trq_pos = CLOSE;           break;
-        case 0x3FU: trq_pos = UNKOWN_POSITION; break;   /* STOP */
+        case 0x3FU: trq_pos = UNKNOWN_POSITION; break;   /* STOP */
         default:                               break;   /* 토크 명령 아님 */
         }
 
@@ -156,8 +154,8 @@ static void Lin_RequestStepStart(uint8_t effective_command)
     if (aaf_action_complete_chk == FLAP_STOP)
     {
         if ((effective_command != AAF_Tx_Position) &&
-            (AAF_Tx_Position != UNKOWN_POSITION) &&
-            (effective_command != UNKOWN_POSITION))
+            (AAF_Tx_Position != UNKNOWN_POSITION) &&
+            (effective_command != UNKNOWN_POSITION))
         {
             step_start_flag = ON;
         }
@@ -249,8 +247,8 @@ static void Lin_UpdateCommand(uint8_t target_select)
         lin_aaf_command = DIAG_MODE_AUTO;
         break;
 
-    case UNKOWN_POSITION:
-        lin_aaf_command = UNKOWN_POSITION;
+    case UNKNOWN_POSITION:
+        lin_aaf_command = UNKNOWN_POSITION;
         break;
 
     default:
@@ -331,79 +329,6 @@ static void Lin_TranslateRxData(void)
 #endif
 
 /***********************************************************************************************************************
- * Function Name: Lin_CheckAAF1RxData
- * Description  : AAF 1번 유닛에 대한 타겟 위치를 파싱하고 명령을 설정함 (EV 전용)
- * Arguments    : void
- * Return Value : void
- ***********************************************************************************************************************/
-void Lin_CheckAAF1RxData(void){
-    
-    switch (AAF1_TargetPosition)
-    {
-        case 0x00U: AAF1_TargetPosition_select = CLOSE; break;
-        case 0x01U: AAF1_TargetPosition_select = OPEN_1ST; break;
-        case 0x02U: AAF1_TargetPosition_select = OPEN_2ND; break;
-        case 0x03U: AAF1_TargetPosition_select = OPEN; break;
-        case 0x04U: AAF1_TargetPosition_select = DIAG_MODE_OPEN; break;
-        case 0x05U: AAF1_TargetPosition_select = DIAG_MODE_CLOSE; break;
-        case 0x06U: AAF1_TargetPosition_select = DIAG_MODE_AUTO; break;
-        case 0x07U: AAF1_TargetPosition_select = UNKOWN_POSITION; break;
-        default: break;
-    }
-
-    Lin_ProcessTargetCommand(AAF1_TargetPosition_select);
-}
-
-/***********************************************************************************************************************
- * Function Name: Lin_CheckAAF2RxData
- * Description  : AAF 2번 유닛에 대한 타겟 위치를 파싱하고 명령을 설정함 (EV 전용)
- * Arguments    : void
- * Return Value : void
- ***********************************************************************************************************************/
-void Lin_CheckAAF2RxData(void){
-    
-    switch (AAF2_TargetPosition)
-    {
-        case 0x00U: AAF2_TargetPosition_select = CLOSE; break;
-        case 0x01U: AAF2_TargetPosition_select = OPEN_1ST; break;
-        case 0x02U: AAF2_TargetPosition_select = OPEN_2ND; break;
-        case 0x03U: AAF2_TargetPosition_select = OPEN; break;
-        case 0x04U: AAF2_TargetPosition_select = DIAG_MODE_OPEN; break;
-        case 0x05U: AAF2_TargetPosition_select = DIAG_MODE_CLOSE; break;
-        case 0x06U: AAF2_TargetPosition_select = DIAG_MODE_AUTO; break;
-        case 0x07U: AAF2_TargetPosition_select = UNKOWN_POSITION; break;
-        default: break;
-    }
-
-    Lin_ProcessTargetCommand(AAF2_TargetPosition_select);
-}
-
-/***********************************************************************************************************************
- * Function Name: Lin_CheckAAF3RxData
- * Description  : AAF 3번 유닛에 대한 타겟 위치를 파싱하고 명령을 설정함 (EV 전용)
- * Arguments    : void
- * Return Value : void
- ***********************************************************************************************************************/
-void Lin_CheckAAF3RxData(void){
-    
-    switch (AAF3_TargetPosition)
-    {
-        case 0x00U: AAF3_TargetPosition_select = CLOSE; break;
-        case 0x01U: AAF3_TargetPosition_select = OPEN_1ST; break;
-        case 0x02U: AAF3_TargetPosition_select = OPEN_2ND; break;
-        case 0x03U: AAF3_TargetPosition_select = OPEN; break;
-        case 0x04U: AAF3_TargetPosition_select = DIAG_MODE_OPEN; break;
-        case 0x05U: AAF3_TargetPosition_select = DIAG_MODE_CLOSE; break;
-        case 0x06U: AAF3_TargetPosition_select = DIAG_MODE_AUTO; break;
-        case 0x07U: AAF3_TargetPosition_select = UNKOWN_POSITION; break;
-        default: break;
-    }
-
-    Lin_ProcessTargetCommand(AAF3_TargetPosition_select);
-}   
-
-
-/***********************************************************************************************************************
  * Function Name: Lin_RxCheck
  * Description  : LIN 수신 데이터 검증 후 신호를 갱신하고 위치 명령을 처리한다.
  *
@@ -446,27 +371,26 @@ void Lin_RxCheck(void)
     CR_Mcu_VehSpdInt_Kph = (unsigned int)(ID_chk_rxdata[6U]);
     HighSpeed_CheckDriveMode(CR_Mcu_VehSpdInt_Kph);
 
-    /* EV Control Frame Mapping (Byte 4 ~ 5) */
-    AAF1_TargetPosition = (unsigned int)(ID_chk_rxdata[4U] & 0x07U);
-    AAF2_TargetPosition = (unsigned int)((ID_chk_rxdata[4U] & 0x38U) >> 3U);
-    AAF3_TargetPosition = (unsigned int)(ID_chk_rxdata[5U] & 0x07U);
-
+    /* 이 AAF 의 Index 에 해당하는 목표 위치 (EV Control Frame Byte 4 ~ 5, 3bit).
+       LIN 값과 내부 정의가 같다 : 0 CLOSE / 1 OPEN_1ST / 2 OPEN_2ND / 3 OPEN / 4~6 DIAG / 7 UNKNOWN_POSITION */
     if (AAFx_Index == AAF_1)
     {
-        Lin_CheckAAF1RxData();
+        lin_target_position = (uint8_t)(ID_chk_rxdata[4U] & 0x07U);
     }
     else if (AAFx_Index == AAF_2)
     {
-        Lin_CheckAAF2RxData();
+        lin_target_position = (uint8_t)((ID_chk_rxdata[4U] & 0x38U) >> 3U);
     }
     else if (AAFx_Index == AAF_3)
     {
-        Lin_CheckAAF3RxData();
+        lin_target_position = (uint8_t)(ID_chk_rxdata[5U] & 0x07U);
     }
     else
     {
-        /* Invalid */
+        return;                                     /* Invalid Index */
     }
+
+    Lin_ProcessTargetCommand(lin_target_position);
 }
 
 /***********************************************************************************************************************
@@ -481,33 +405,26 @@ void Lin_TxCheck(void)
     {
     case CLOSE:
         AAF_Tx_Position_LIN = 0x00U;
-        Diag_Mode_chk = 0U;
         break;
     case OPEN_1ST:
         AAF_Tx_Position_LIN = 0x01U;
-        Diag_Mode_chk = 0U;
         break;
     case OPEN_2ND:
         AAF_Tx_Position_LIN = 0x02U;
-        Diag_Mode_chk = 0U;
         break;
     case OPEN:
         AAF_Tx_Position_LIN = 0x03U;
-        Diag_Mode_chk = 0U;
         break;
     case DIAG_MODE_OPEN:
         AAF_Tx_Position_LIN = 0x04U;
-        Diag_Mode_chk = 1U;
         break;
     case DIAG_MODE_CLOSE:
         AAF_Tx_Position_LIN = 0x05U;
-        Diag_Mode_chk = 1U;
         break;
     case DIAG_MODE_AUTO:
         AAF_Tx_Position_LIN = 0x06U;
-        Diag_Mode_chk = 1U;
         break;
-    case UNKOWN_POSITION:
+    case UNKNOWN_POSITION:
         AAF_Tx_Position_LIN = 0x07U;
         break;
     default:
@@ -555,8 +472,6 @@ void Lin_BusCheck(void)
 
         G_Timer1msFlag.SleepGuardFlag = 0U;
         G_Timer1ms.SleepGuard = 0U;
-
-        wake_up_motor_range_init_chk = 0U;
 
         /* 수정된 부분: 초기화가 안 끝났다면 WAITING으로 덮어쓰는 것을 방지 */
         if (AAFx_InitStatus != NORMAL_FINISHED_INITIALIZATION)

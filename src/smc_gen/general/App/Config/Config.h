@@ -54,7 +54,6 @@ extern unsigned int motor_wait_chk;
 extern unsigned long long step_position;
 extern unsigned int dir_state;
 extern unsigned int init_move_step;
-extern unsigned int AAF_OpenLoad;
 extern unsigned int motor_stall_flag;
 extern unsigned int step_start_flag;
 
@@ -91,12 +90,7 @@ extern unsigned int AAFx_Motor_Fault;
 extern unsigned int AAFx_Low_Volt;
 extern unsigned int AAFx_Over_Volt;
 
-extern unsigned int AAF1_TargetPosition;
-extern unsigned int AAF2_TargetPosition;
-extern unsigned int AAF3_TargetPosition;
-extern unsigned int AAF1_TargetPosition_select;
-extern unsigned int AAF2_TargetPosition_select;
-extern unsigned int AAF3_TargetPosition_select;
+extern uint8_t lin_target_position;
 
 extern unsigned int AAF_ProtectionMode_Rx;
 extern volatile unsigned int AAF_ProtectionMode_Tx;
@@ -114,10 +108,6 @@ extern unsigned int AAFx_Mode;
 extern unsigned int AAFx_Position_Status;
 extern unsigned int AAFx_ErrorStatus;
 extern unsigned int TotalNumOfAAFSensor;
-extern unsigned int AAFx_SNSR1_Position;
-extern unsigned int AAFx_SNSR2_Position;
-extern unsigned int AAFx_SNSR3_Position;
-extern unsigned int AAFx_SNSR4_Position;
 
 /* 2.4 Communication Flags & Status */
 extern volatile uint8_t error_status;
@@ -148,8 +138,6 @@ extern unsigned int volt_stat;
 extern unsigned int voltage_status_change;
 extern unsigned int voltage_status_change_complete;
 extern unsigned int voltage_chk_delay_complete;
-extern unsigned int Under_Voltage_Deceted;
-extern unsigned int Over_Voltage_Deceted;
 extern unsigned int First_Powerchk;
 
 /* 2.6 Fault & Diagnosis */
@@ -157,24 +145,15 @@ extern unsigned int fail_safety_flag;
 extern unsigned int fail_safety_step;
 extern unsigned int stall_count;
 extern unsigned int stall_test_mode;
-extern unsigned int evrdy_on_flag;
+extern unsigned int position_init_complete;
 extern unsigned int diag_mode_auto_dir;
 extern unsigned int diag_mode_auto_action;
 extern unsigned int fdl_fail;
-extern volatile unsigned int wake_up_motor_range_init_chk;
 extern unsigned int LIMP_HOME_Count;
 extern unsigned int LIMP_HOME_step;
 extern uint8_t DTC_Status;
-extern unsigned int motor_fault_chk;
-extern unsigned int power_chk;
+extern unsigned int shutdown_state;
 extern unsigned int Diag_Mode;
-extern unsigned int Diag_Mode_chk;
-extern unsigned int Short_Detected;
-extern unsigned int Open_Detected;
-extern unsigned int Short_fault_check;
-extern unsigned int Open_fault_check;
-extern unsigned int motor_Short_chk_count;
-extern unsigned int motor_Open_chk_count;
 
 /* 2.7 Antipinch */
 extern unsigned int antipinch_step;
@@ -191,8 +170,8 @@ extern unsigned int now_step_memory_write;
 extern unsigned int now_step_memory_read;
 extern unsigned int position_memory_write;
 extern unsigned int position_memory_read;
-extern unsigned int Initial_memory_write;
-extern unsigned int Initial_memory_read;
+extern unsigned int position_init_complete_memory_write;
+extern unsigned int position_init_complete_memory_read;
 extern unsigned int position_Initial_combined_read;
 extern unsigned int limit_memory_write;
 extern unsigned int limit_memory_read;
@@ -203,8 +182,8 @@ extern unsigned int AAFx_InitStatus_memory_read;
 extern unsigned int position_Initstatus_combined_read;
 extern unsigned int DTC_memory_write;
 extern unsigned int DTC_memory_read;
-extern unsigned int power_chk_memory_write;
-extern unsigned int power_chk_memory_read;
+extern unsigned int shutdown_state_memory_write;
+extern unsigned int shutdown_state_memory_read;
 extern unsigned int First_Powerchk_memory_write;
 extern unsigned int First_Powerchk_memory_read;
 
@@ -222,7 +201,7 @@ typedef struct {
     unsigned int InitCheck;
     unsigned int StallCheck;
     unsigned int ProtectionMode;
-    unsigned int StallTime;
+    unsigned int Stall;
     unsigned int MotorDelay;
     unsigned int VoltCheckDelay;
     unsigned int DiagAutoMode;
@@ -234,20 +213,21 @@ typedef struct {
     unsigned int FdlErrorCheck;
     unsigned int ProtectionCheck;
     unsigned int MotorStepCheck;
-    unsigned int MotorShortCheck;
-    unsigned int MotorOpenCheck;
-    unsigned int IgnCheck;
+    unsigned int ShortRetry;
+    unsigned int OpenRetry;
+    unsigned int LdcOn;
     unsigned int LinBusInactive;
     unsigned int External10sCheck;
-    unsigned int Adc1sCheck;
+    unsigned int VoltCheckingOpen;
     unsigned int Timer3minute;
     unsigned int Timer3minuteSec;
     unsigned int HighSpeedExitCheck;
     unsigned int NrstCheck;
-    unsigned int MotorRunTime;
-    unsigned int IGNOffCheck;
+    unsigned int MotorRun;
+    unsigned int LdcOff;
     unsigned int SleepGuard;
-    unsigned int FaultTimer;
+    unsigned int ShortWindow;
+    unsigned int OpenWindow;
 } Global_Timer1msType;
 
 typedef struct {
@@ -258,7 +238,7 @@ typedef struct {
     unsigned int InitCheckFlag;
     unsigned int StallCheckFlag;
     unsigned int ProtectionModeFlag;
-    unsigned int StallTimeFlag;
+    unsigned int StallFlag;
     unsigned int MotorDelayFlag;
     unsigned int VoltCheckDelayFlag;
     unsigned int DiagAutoModeFlag;
@@ -270,18 +250,19 @@ typedef struct {
     unsigned int FdlErrorCheckFlag;
     unsigned int ProtectionCheckFlag;
     unsigned int MotorStepCheckFlag;
-    unsigned int MotorShortCheckFlag;
-    unsigned int MotorOpenCheckFlag;
-    unsigned int IgnCheckFlag;
+    unsigned int ShortRetryFlag;
+    unsigned int OpenRetryFlag;
+    unsigned int LdcOnFlag;
     unsigned int External10sCheckFlag;
-    unsigned int Adc1sCheckFlag;
+    unsigned int VoltCheckingOpenFlag;
     unsigned int Timer3minuteFlag;
     unsigned int HighSpeedExitCheckFlag;
     unsigned int NrstCheckFlag;
-    unsigned int MotorRunTimeFlag;
-    unsigned int IGNOffCheckFlag;
+    unsigned int MotorRunFlag;
+    unsigned int LdcOffFlag;
     unsigned int SleepGuardFlag;
-    unsigned int FaultTimerFlag;
+    unsigned int ShortWindowFlag;
+    unsigned int OpenWindowFlag;
 } Global_Timer1msFlagType;
 
 extern Global_Timer1msType G_Timer1ms;
@@ -299,11 +280,9 @@ typedef struct {
 extern Global_Timer1usType G_Timer1us;
 extern Global_Timer1usFlagType G_Timer1usFlag;
 
-extern unsigned int step_check_flag;
-extern unsigned int IGN_Chk;
-extern unsigned int IGN_Chk_On;
+extern unsigned int step_check_state;
+extern unsigned int normal_shutdown_wait;
 extern unsigned int SW_Chk;
-extern unsigned int Operating_flag;
 
 extern unsigned int Re_Init_check;
 extern unsigned int Re_Init_check_flag;
@@ -318,7 +297,6 @@ extern unsigned int AAF_OverTemp;              /* Bit 10: OTSD (과열 셧다운
 extern unsigned int AAF_GlobalFault;           /* Bit 15: FAULT (글로벌 에러) */
 extern unsigned int AAF_UVLO;  /* B13 저전압 */  
 extern unsigned int AAF_CPUV;  /* B12 차지펌프 저전압 */
-extern unsigned int AAF_OverCurrent;  /* B11 OCP */
 extern unsigned int AAF_HW_Stall;  /* B10 STL (HW스톨) */
 
 #endif 

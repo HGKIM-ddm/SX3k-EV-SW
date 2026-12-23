@@ -21,8 +21,8 @@ static void FS_MotorOpenStart(unsigned int next_step)
     aaf_action = OPEN;
     aaf_step = AAF_WAITING;
     motor_stall_flag = MOTOR_NORMAL;                          /* stall reset */
-    G_Timer1msFlag.StallTimeFlag = 0U;                                        /* stall reset */
-    G_Timer1ms.StallTime = 0U;                                   /* stall reset */
+    G_Timer1msFlag.StallFlag = 0U;                                        /* stall reset */
+    G_Timer1ms.Stall = 0U;                                   /* stall reset */
     G_Timer1ms.InitCheck = 0U;                                    /* step start */
     G_Timer1msFlag.InitCheckFlag = 1U;
     fail_safety_step = next_step;
@@ -99,7 +99,7 @@ static void FS_CheckInitComplete(void)
         aaf_init_step = NORMAL_INITIALIZATION;
         fail_safety_step = 0U;
         fail_safety_flag = OFF;
-        AAFx_ErrorStatus = No_ErrorStatus;
+        AAFx_ErrorStatus = NO_ERROR_STATUS;
     }
 }
  
@@ -112,8 +112,8 @@ static void FS_CheckInitComplete(void)
  ***********************************************************************************************************************/
 static void FS_FinalErrorSet(void)
 {
-    AAF_Tx_Position = UNKOWN_POSITION;
-    AAFx_Position_Status = Unknown_Status;
+    AAF_Tx_Position = UNKNOWN_POSITION;
+    AAFx_Position_Status = UNKNOWN_STATUS;
     AAFx_InitStatus = ABNORMAL_FINISHED_INITIALIZATION;
     /* FS 최종 실패 : Abnormal 만 송신 (Motor Fault 미송신, P05A3 모터 고장은 단선 조건만) */
 }

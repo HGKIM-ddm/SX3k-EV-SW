@@ -51,7 +51,7 @@ void Stall_Check(void)
     if ((motor_start == ON)
         && (AAF_Maximum_Torque_Test_Mode == OFF)
         && (trq_cnt_valid == 1U)
-        && (G_Timer1ms.StallTime >= STALL_CHK_WAIT_TIME))
+        && (G_Timer1ms.Stall >= STALL_CHK_WAIT_TIME))
     {
         if (trq_cnt_avg <= (unsigned int)stall_th_adc)
         {

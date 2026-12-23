@@ -158,8 +158,6 @@ static void Operate_SetupAutoAction(void)
  ***********************************************************************************************************************/
 static void Operate_Process(void)
 {
-    Operating_flag = 1U;
-    
     if ((aaf_action == OPEN) || (aaf_action == CLOSE) || 
         (aaf_action == OPEN_1ST) || (aaf_action == OPEN_2ND))
     {
@@ -243,7 +241,7 @@ static void Operate_NormalAction(unsigned int direction)
     Motor_On();
     G_Timer1msFlag.External10sCheckFlag = ON; 
     G_Timer1msFlag.StallCheckFlag = ON;
-    G_Timer1ms.StallTime = 0U;
+    G_Timer1ms.Stall = 0U;
 
     if (direction == OPEN) flap_move = OPEN;
     else flap_move = CLOSE;
@@ -297,7 +295,7 @@ static void Operate_DiagAction(unsigned int direction, unsigned int is_auto)
 
     Motor_On();
     G_Timer1msFlag.StallCheckFlag = ON;
-    G_Timer1ms.StallTime = 0;
+    G_Timer1ms.Stall = 0;
     Diag_Mode = 1;
 
     if (direction == OPEN) flap_move = OPEN;
@@ -501,8 +499,8 @@ static void Operate_CheckCondition(void)
 		antipinch_previous_action = OPEN;
 		antipinch_action_on = ON;
 
-		G_Timer1msFlag.StallTimeFlag = 0U;
-		G_Timer1ms.StallTime = 0U; // stall reset
+		G_Timer1msFlag.StallFlag = 0U;
+		G_Timer1ms.Stall = 0U; // stall reset
 
 		flap_move = FLAP_STOP;
 	}
@@ -511,8 +509,8 @@ static void Operate_CheckCondition(void)
 		antipinch_previous_action = CLOSE;
 		antipinch_action_on = ON;
 
-		G_Timer1msFlag.StallTimeFlag = 0U;
-		G_Timer1ms.StallTime = 0U; // stall reset
+		G_Timer1msFlag.StallFlag = 0U;
+		G_Timer1ms.Stall = 0U; // stall reset
 
 		flap_move = FLAP_STOP;
 	}
@@ -565,7 +563,7 @@ switch (aaf_init_step)
 	case NORMAL_INITIALIZATION:
 		aaf_step = FINISHED_OPERATE;
 		AAF_Tx_Position = OPEN;
-		AAFx_Position_Status = Open_Status;
+		AAFx_Position_Status = OPEN_STATUS;
 		AAFx_InitStatus = NORMAL_FINISHED_INITIALIZATION;
 
 		break;
@@ -589,15 +587,15 @@ static void Operate_Finish(void)
 
 	if (((AAF_Tx_Position == OPEN_1ST) || (AAF_Tx_Position == OPEN_2ND) ||(AAF_Tx_Position == OPEN)) && (Diag_Mode == 0U))
 	{
-		AAFx_Position_Status = Open_Status;
+		AAFx_Position_Status = OPEN_STATUS;
 	}
 	else if ((AAF_Tx_Position == CLOSE) && (Diag_Mode == 0U))
 	{
-		AAFx_Position_Status = Close_Status;
+		AAFx_Position_Status = CLOSE_STATUS;
 	}
 	else if ((AAF_Tx_Position == DIAG_MODE_OPEN) || (AAF_Tx_Position == DIAG_MODE_CLOSE) || (AAF_Tx_Position == DIAG_MODE_AUTO))
 	{
-		AAFx_Position_Status = Unknown_Status;
+		AAFx_Position_Status = UNKNOWN_STATUS;
 	}
 	else
 	{
@@ -608,8 +606,6 @@ static void Operate_Finish(void)
 	G_Timer1msFlag.StallCheckFlag = 0U; // test
 	G_Timer1msFlag.InitCheckFlag = 0U;						  // test
 	G_Timer1ms.InitCheck = 0U;							  // test
-
-    Operating_flag = 0U;
 
 	if (aaf_action == DIAG_MODE_AUTO)
 	{
@@ -777,7 +773,7 @@ void Torque_TestMode(void)
         Motor_On();
 
         break;
-    case UNKOWN_POSITION:  /* 0x07 - STOP */
+    case UNKNOWN_POSITION:  /* 0x07 - STOP */
         Motor_Off();
         break;
     default:

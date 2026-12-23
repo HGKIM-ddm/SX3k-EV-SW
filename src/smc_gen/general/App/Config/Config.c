@@ -60,7 +60,6 @@ unsigned int motor_wait_chk = 0;
 unsigned long long step_position = 0;
 unsigned int dir_state = 0;
 unsigned int init_move_step = 0;
-unsigned int AAF_OpenLoad = 0;
 
 unsigned int motor_stall_flag = 0;
 unsigned int step_start_flag = 0;
@@ -98,12 +97,7 @@ unsigned int AAFx_Motor_Fault = 0;
 unsigned int AAFx_Low_Volt = 0;
 unsigned int AAFx_Over_Volt = 0;
 
-unsigned int AAF1_TargetPosition = 0;
-unsigned int AAF2_TargetPosition = 0;
-unsigned int AAF3_TargetPosition = 0;
-unsigned int AAF1_TargetPosition_select = 0;
-unsigned int AAF2_TargetPosition_select = 0;
-unsigned int AAF3_TargetPosition_select = 0;
+uint8_t lin_target_position = UNKNOWN_POSITION;   /* 디버깅용 : 마지막으로 받은 목표 위치 (LIN 값 그대로) */
 
 unsigned int AAF_ProtectionMode_Rx = 0;
 volatile unsigned int AAF_ProtectionMode_Tx = 0;
@@ -121,10 +115,6 @@ unsigned int AAFx_Mode = 0;
 unsigned int AAFx_Position_Status = 0;
 unsigned int AAFx_ErrorStatus = 0;
 unsigned int TotalNumOfAAFSensor = 0;
-unsigned int AAFx_SNSR1_Position = 0;
-unsigned int AAFx_SNSR2_Position = 0;
-unsigned int AAFx_SNSR3_Position = 0;
-unsigned int AAFx_SNSR4_Position = 0;
 
 /* 2.4 Communication Flags & Status */
 volatile uint8_t error_status = 0;
@@ -155,8 +145,6 @@ unsigned int volt_stat = 0;
 unsigned int voltage_status_change = 0;
 unsigned int voltage_status_change_complete = 0;
 unsigned int voltage_chk_delay_complete = 0;
-unsigned int Under_Voltage_Deceted = 0U;
-unsigned int Over_Voltage_Deceted = 0U;
 unsigned int First_Powerchk = 0U;
 
 /* 2.6 Fault & Diagnosis */
@@ -164,24 +152,15 @@ unsigned int fail_safety_flag = 0;
 unsigned int fail_safety_step = 0;
 unsigned int stall_count = STALL_CNT_DEFAULT;
 unsigned int stall_test_mode = 0;
-unsigned int evrdy_on_flag = 0;
+unsigned int position_init_complete = 0;
 unsigned int diag_mode_auto_dir = 0;
 unsigned int diag_mode_auto_action = 0;
 unsigned int fdl_fail = 0;
-volatile unsigned int wake_up_motor_range_init_chk = 0;
 unsigned int LIMP_HOME_Count = 0;
 unsigned int LIMP_HOME_step = 0;
 uint8_t DTC_Status = 0;
-unsigned int motor_fault_chk = 0U;
-unsigned int power_chk = 0U;
+unsigned int shutdown_state = SHUTDOWN_STATE_ERROR;
 unsigned int Diag_Mode = 0U;
-unsigned int Diag_Mode_chk = 0U;
-unsigned int Short_Detected = 0U;
-unsigned int Open_Detected = 0U;
-unsigned int Short_fault_check = 0U;
-unsigned int Open_fault_check = 0U;
-unsigned int motor_Short_chk_count = 0U;
-unsigned int motor_Open_chk_count = 0U;
 
 /* 2.7 Antipinch */
 unsigned int antipinch_step = 0;
@@ -198,8 +177,8 @@ unsigned int now_step_memory_write = 0; // now step
 unsigned int now_step_memory_read = 0;
 unsigned int position_memory_write = 0; // AAFx_Position
 unsigned int position_memory_read = 0;
-unsigned int Initial_memory_write = 0; // evrdy flag
-unsigned int Initial_memory_read = 0;
+unsigned int position_init_complete_memory_write = 0;
+unsigned int position_init_complete_memory_read = 0;
 unsigned int position_Initial_combined_read = 0; // AAFx_Position+evrdy flag
 unsigned int limit_memory_write = 0; // limit step(5%)
 unsigned int limit_memory_read = 0;
@@ -210,12 +189,12 @@ unsigned int AAFx_InitStatus_memory_read = 0;
 unsigned int position_Initstatus_combined_read = 0; // AAFx_Position_Status+AAFx_InitStatus
 unsigned int DTC_memory_write = 0; // DTC
 unsigned int DTC_memory_read = 0;
-unsigned int power_chk_memory_write = 0; // power chk
-unsigned int power_chk_memory_read = 0;
+unsigned int shutdown_state_memory_write = 0;
+unsigned int shutdown_state_memory_read = 0;
 unsigned int First_Powerchk_memory_write = 0U;
 unsigned int First_Powerchk_memory_read = 0U;
-unsigned int AAF_Tx_Position_Temporary = UNKOWN_POSITION;
-unsigned int AAFx_Position_Status_Temporary = Unknown_Status;
+unsigned int AAF_Tx_Position_Temporary = UNKNOWN_POSITION;
+unsigned int AAFx_Position_Status_Temporary = UNKNOWN_STATUS;
 unsigned int AAFx_InitStatus_Temporary = DURING_INITIALIZATION;
 
 /* 2.9 Timers (1us / 1ms Counters) */
@@ -228,11 +207,9 @@ Global_Timer1usFlagType G_Timer1usFlag = {0};
 Global_Timer1msType G_Timer1ms = {0};
 Global_Timer1msFlagType G_Timer1msFlag = {0};
 
-unsigned int step_check_flag = 0;
-unsigned int IGN_Chk = 0U;
-unsigned int IGN_Chk_On = 0U;
+unsigned int step_check_state = STEP_CHECK_WAIT;
+unsigned int normal_shutdown_wait = OFF;   /* 정상 종료 대기 : 위치 백업 완료, Initial value 송신 중 */
 unsigned int SW_Chk = 0U;
-unsigned int Operating_flag = 0U;
 
 unsigned int Re_Init_check = 0U;
 unsigned int Re_Init_check_flag = 0U;
@@ -248,7 +225,6 @@ unsigned int AAF_OverTemp = 0;              /* Bit 10: OTSD (과열 셧다운) *
 unsigned int AAF_GlobalFault = 0;           /* Bit 15: FAULT (글로벌 에러) */
 unsigned int AAF_UVLO        = 0;  /* B13 저전압 */  
 unsigned int AAF_CPUV        = 0;  /* B12 차지펌프 저전압 */
-unsigned int AAF_OverCurrent = 0;  /* B11 OCP */
 unsigned int AAF_HW_Stall    = 0;  /* B10 STL (HW스톨) */
 
 
