@@ -23,6 +23,8 @@ static uint8_t open_step              = DRIVER_FAULT_STEP_NORMAL;  /* 모터 에
 static uint8_t open_count             = 0U;                        /* 모터 에러 10초 창 안 검출 횟수   */
 static uint8_t open_history           = 0U;                        /* 1 = 이번 D/C 검출 이력           */
 
+static uint8_t fault_stop_out_of_range = 0U;                       /* 1 = 9~16V 밖 nFAULT 로 정지 중   */
+
 /***********************************************************************************************************************
  * Function Name: Error_IsFaultConfirmed
  * Return Value : 1 = 회로 단락 또는 모터 에러 확정
@@ -160,6 +162,38 @@ static void Error_ClearDriverFault(void)
     FaultCheck_Clear();
     motor_stall_flag = MOTOR_NORMAL;
     G_Timer1ms.Stall = 0U;
+}
+
+/***********************************************************************************************************************
+ * Function Name: Error_StopOnFaultOutOfRange
+ * Description  : 9~16V 밖(저/고전압 확정 전 : 히스테리시스 구간, 3초 판정 중)에서 nFAULT 가 뜨면
+ *                모터만 정지하고 위치 미확정(87 50 00)으로 둔다. 단락/단선 판정과 횟수는 안 셈 (사양 : 9~16V 에서만 진단).
+ *                9~16V 로 돌아오면 드라이버 Fault 해제 + 위치 초기화.
+ *                ※ 저/고전압 확정 구간은 Error_HandleVoltage 가 처리한다.
+ ***********************************************************************************************************************/
+static void Error_StopOnFaultOutOfRange(void)
+{
+    if (VoltageCheck_IsNormal() == 1U)
+    {
+        if (fault_stop_out_of_range == 1U)
+        {
+            Error_ClearDriverFault();
+            Re_InitRequest();
+            fault_stop_out_of_range = 0U;
+        }
+        return;
+    }
+
+    if ((VoltageCheck_IsLow() == 1U) || (VoltageCheck_IsHigh() == 1U))
+    {
+        return;
+    }
+
+    if ((motor_start == ON) && (FaultCheck_IsFaultActive() == 1U))
+    {
+        Error_StopOnDriverFault();
+        fault_stop_out_of_range = 1U;
+    }
 }
 
 /***********************************************************************************************************************
@@ -425,6 +459,9 @@ void Error_Check(void)
         /* 3. 위치 초기화 최종 실패 : 드라이버 Sleep */
         Error_SleepDriverOnAbnormal();
 
+        /* 4. 9~16V 밖 nFAULT : 판정 없이 정지만 (가짜 도착 위치 송신 방지) */
+        Error_StopOnFaultOutOfRange();
+
         /* 진단 조건 : 9V 이상 16V 이하 */
         if (VoltageCheck_IsNormal() == 1U)
         {
@@ -503,6 +540,8 @@ void Error_ResetDriveCycle(void)
     open_step     = DRIVER_FAULT_STEP_NORMAL;
     open_count    = 0U;
     open_history  = 0U;
+
+    fault_stop_out_of_range = 0U;
 
     G_Timer1msFlag.ShortRetryFlag = 0U;
     G_Timer1ms.ShortRetry             = 0U;

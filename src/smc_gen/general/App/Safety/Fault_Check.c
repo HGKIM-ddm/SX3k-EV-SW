@@ -89,7 +89,7 @@ uint16_t FaultCheck_GetBatteryAdc(void)
  * Description  : nFAULT 하강에지를 감시하고 지연시간으로 원인을 분류한다.
  *                - 하강에지 확정(prev_fault_low) : 전압과 무관하게 갱신 (Adc_Check 의 스톨 판정 중지에 사용)
  *                - 단락/단선 분류 : 진단 전압 범위(9~16V)에서만 (사양 5.5.7.3 / 5.5.8).
- *                  범위 밖 nFAULT 는 UVLO / CPUV 일 수 있다.
+ *                  범위 밖 nFAULT 는 분류 안 함 (모터 정지는 Error_StopOnFaultOutOfRange).
  * Called By    : App_HwCheck
  *
  *  ※ 지연시간에는 디바운스 FAULT_DEBOUNCE_COUNT(=2 ms) 가 포함된다.
