@@ -84,7 +84,7 @@ static void Sleep_ParsingCommand(void)
 {
     if (AAF_LINOut == OFF)
     {
-        if (ldc_state == LDC_STATE_NOT_READY)
+        if (LdcCheck_GetState() == LDC_OFF)
         {
             sleep_step = 8U;
         }
@@ -250,9 +250,9 @@ static void Sleep_CheckCompletion(void)
     }
     else
     {
-        if ((protection_function == ON) || ((Open_fault_check == 1U) || (Short_fault_check == 1U)) || ((AAFx_InitStatus == DURING_INITIALIZATION) && (adc_avr <= ADC_LOW_VOLTAGE_7V)))
+        if ((protection_function == ON) || (Error_HasFaultHistory() == 1U) || ((AAFx_InitStatus == DURING_INITIALIZATION) && (adc_avr <= ADC_LOW_VOLTAGE_7V)))
         {
-            Error_UnknownStatus();
+            Error_SendInitialValue();
             sleep_step = 8U;
         }
     }
@@ -416,7 +416,7 @@ static void Sleep_Execute(void)
         }
 
         if ((AAF_LINOut == OFF) &&
-            (ldc_state != LDC_STATE_NOT_READY) &&
+            (LdcCheck_GetState() != LDC_OFF) &&
             (motor_start == OFF) &&
             (AAF_Tx_Position != UNKNOWN_POSITION) &&
             (AAFx_Position_Status != UNKNOWN_STATUS) &&
@@ -713,10 +713,9 @@ void Sleep_Wakeup(void)
         aaf_action              = FLAP_STOP;
         aaf_action_complete_chk = FLAP_STOP;
 
-        /*  첫 LDCRdy 0->1 후 500ms 부터 진단 */
-        IGN_Chk_On = 0U;
-        G_Timer1msFlag.IgnCheckFlag = 0U;
-        G_Timer1ms.IgnCheck = 0U;
+        /* 5. 새 D/C : 확정 고장 해제, 다음 첫 LDCRdy 0->1 후 500ms 부터 재진단 */
+        LdcCheck_ResetLdcOn();
+        Error_ResetDriveCycle();
 
         /* 6. 위치 확정 여부에 따른 복귀 (상태 기반 판단) */
         if ((AAFx_InitStatus      != NORMAL_FINISHED_INITIALIZATION) ||

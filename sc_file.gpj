@@ -94,6 +94,8 @@ src/smc_gen/general/App/Logic/Init_Move.c
 src/smc_gen/general/App/Logic/Init_Move.h
 src/smc_gen/general/App/Com/Lin_Check.c
 src/smc_gen/general/App/Com/Lin_Check.h
+src/smc_gen/general/App/Com/Ldc_Check.c
+src/smc_gen/general/App/Com/Ldc_Check.h
 src/smc_gen/general/App/Logic/Operating_Mode.c
 src/smc_gen/general/App/Logic/Operating_Mode.h
 src/smc_gen/general/App/Safety/Protection_Mode.c
@@ -108,6 +110,8 @@ src/smc_gen/general/App/Sensing/Stall_Check.c
 src/smc_gen/general/App/Sensing/Stall_Check.h
 src/smc_gen/general/App/Sensing/Adc_Check.c
 src/smc_gen/general/App/Sensing/Adc_Check.h
+src/smc_gen/general/App/Sensing/Voltage_Check.c
+src/smc_gen/general/App/Sensing/Voltage_Check.h
 src/smc_gen/general/App/ISR/Lin_Interrupt.c
 src/smc_gen/general/App/ISR/Lin_Interrupt.h
 src/smc_gen/r_pincfg/Pin.c

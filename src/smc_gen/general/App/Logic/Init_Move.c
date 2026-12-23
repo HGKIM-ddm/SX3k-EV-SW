@@ -306,8 +306,7 @@ static void InitMove_Cycle2(void)
 			G_Timer1msFlag.InitMoveFlag = 0U;
 			G_Timer1ms.InitMove = 0U;
 			position_init_complete = ON;
-			motor_Short_chk_count = 0U;
-			motor_Open_chk_count = 0U;
+			Error_ResetFaultCount();
 			init_move_step = 19U;
         }
         break;

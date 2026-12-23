@@ -173,15 +173,24 @@ void AAF_SetType(void)
 	AAFx_InitStatus = DURING_INITIALIZATION;
 }
 
+/***********************************************************************************************************************
+ * Function Name: App_HwCheck
+ * Description  : 판정 재료 갱신(전압 / LDCRdy / 토크카운트 / nFAULT) 후 고장 진단
+ * Called By    : AAF_App
+ ***********************************************************************************************************************/
 void App_HwCheck(void)
 {
-    Error_CheckAfterIGN();
-
     ADC_GetStatus();
+
+    VoltageCheck_Update();
+
+    LdcCheck_Update();
 
     ADC_TrqCountSample();
 
     FaultCheck_Sample();
+
+    Error_Check();
 }
 
 /***********************************************************************************************************************

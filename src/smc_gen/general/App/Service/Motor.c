@@ -233,7 +233,7 @@ void Motor_Off(void)
 
     motor_start = OFF;
     G_Timer1msFlag.StallFlag = 0U;
-    G_Timer1ms.Stall         = 0U;
+    G_Timer1ms.Stall             = 0U;
     
     ADC_TrqCountReset();
     

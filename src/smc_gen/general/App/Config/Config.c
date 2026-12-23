@@ -60,7 +60,6 @@ unsigned int motor_wait_chk = 0;
 unsigned long long step_position = 0;
 unsigned int dir_state = 0;
 unsigned int init_move_step = 0;
-unsigned int AAF_OpenLoad = 0;
 
 unsigned int motor_stall_flag = 0;
 unsigned int step_start_flag = 0;
@@ -116,10 +115,6 @@ unsigned int AAFx_Mode = 0;
 unsigned int AAFx_Position_Status = 0;
 unsigned int AAFx_ErrorStatus = 0;
 unsigned int TotalNumOfAAFSensor = 0;
-unsigned int AAFx_SNSR1_Position = 0;
-unsigned int AAFx_SNSR2_Position = 0;
-unsigned int AAFx_SNSR3_Position = 0;
-unsigned int AAFx_SNSR4_Position = 0;
 
 /* 2.4 Communication Flags & Status */
 volatile uint8_t error_status = 0;
@@ -150,8 +145,6 @@ unsigned int volt_stat = 0;
 unsigned int voltage_status_change = 0;
 unsigned int voltage_status_change_complete = 0;
 unsigned int voltage_chk_delay_complete = 0;
-unsigned int Under_Voltage_Deceted = 0U;
-unsigned int Over_Voltage_Deceted = 0U;
 unsigned int First_Powerchk = 0U;
 
 /* 2.6 Fault & Diagnosis */
@@ -168,12 +161,6 @@ unsigned int LIMP_HOME_step = 0;
 uint8_t DTC_Status = 0;
 unsigned int shutdown_state = SHUTDOWN_STATE_ERROR;
 unsigned int Diag_Mode = 0U;
-unsigned int Short_Detected = 0U;
-unsigned int Open_Detected = 0U;
-unsigned int Short_fault_check = 0U;
-unsigned int Open_fault_check = 0U;
-unsigned int motor_Short_chk_count = 0U;
-unsigned int motor_Open_chk_count = 0U;
 
 /* 2.7 Antipinch */
 unsigned int antipinch_step = 0;
@@ -221,9 +208,7 @@ Global_Timer1msType G_Timer1ms = {0};
 Global_Timer1msFlagType G_Timer1msFlag = {0};
 
 unsigned int step_check_state = STEP_CHECK_WAIT;
-unsigned int ldc_state = LDC_STATE_NOT_READY;
 unsigned int normal_shutdown_wait = OFF;   /* 정상 종료 대기 : 위치 백업 완료, Initial value 송신 중 */
-unsigned int IGN_Chk_On = 0U;
 unsigned int SW_Chk = 0U;
 
 unsigned int Re_Init_check = 0U;
@@ -240,7 +225,6 @@ unsigned int AAF_OverTemp = 0;              /* Bit 10: OTSD (과열 셧다운) *
 unsigned int AAF_GlobalFault = 0;           /* Bit 15: FAULT (글로벌 에러) */
 unsigned int AAF_UVLO        = 0;  /* B13 저전압 */  
 unsigned int AAF_CPUV        = 0;  /* B12 차지펌프 저전압 */
-unsigned int AAF_OverCurrent = 0;  /* B11 OCP */
 unsigned int AAF_HW_Stall    = 0;  /* B10 STL (HW스톨) */
 
 

@@ -168,6 +168,75 @@ static void Protection_Cycle2(void)
 }
 
 /***********************************************************************************************************************
+ * Function Name: Protection_StartVoltageOpen
+ * Description  : 저/고전압 확정 시 Open 시도 시작 (사양 5.4 : 7~9V / 16~18V 에서 움직일 수 있으면 Open)
+ * Called By    : Error_Check
+ ***********************************************************************************************************************/
+void Protection_StartVoltageOpen(void)
+{
+    if (voltage_protection_function == OFF)
+    {
+        voltage_protection_function = ON;
+        protection_Mode_step = 0U;
+        G_Timer1ms.ProtectionMode = 0U;
+        G_Timer1msFlag.ProtectionModeFlag = 0U;
+    }
+}
+
+/***********************************************************************************************************************
+ * Function Name: Protection_RestartVoltageOpen
+ * Description  : 7V 이하 / 18V 이상 즉시 정지 후 7~9V / 16~18V 로 복귀 : Open 시도를 처음부터 다시 수행.
+ *                즉시 정지 중 Open 시퀀스가 멈춰 있을 수 있으므로 진행 단계와 무관하게 재시작한다.
+ * Called By    : Error_Check
+ ***********************************************************************************************************************/
+void Protection_RestartVoltageOpen(void)
+{
+    voltage_protection_function = ON;
+    protection_Mode_step = 0U;
+    G_Timer1ms.ProtectionMode = 0U;
+    G_Timer1msFlag.ProtectionModeFlag = 0U;
+}
+
+/***********************************************************************************************************************
+ * Function Name: Protection_ReleaseVoltageOpen
+ * Description  : 저/고전압 해제 (9V 이상 / 16V 이하). Open 시퀀스 진행 단계에 맞춰 종료 후 위치 초기화.
+ * Called By    : Error_Check
+ ***********************************************************************************************************************/
+void Protection_ReleaseVoltageOpen(void)
+{
+    voltage_protection_function = OFF;
+
+    if (protection_function == ON)
+    {
+        return;
+    }
+
+    /* FS 진행 중 : Protection 미진입 상태이므로 Re_Init 하지 않고 FS 유지 */
+    if (fail_safety_flag == ON)
+    {
+        return;
+    }
+
+    if (protection_Mode_step == 4U)
+    {
+        protection_Mode_step = 5U;
+    }
+    else if (protection_Mode_step == 0U)
+    {
+        Re_InitRequest();
+    }
+    else if ((protection_Mode_step == 3U) &&
+             (motor_start == OFF))
+    {
+        protection_Mode_step = 4U;
+    }
+    else
+    {
+        /* protection running */
+    }
+}
+
+/***********************************************************************************************************************
  * Function Name: ProtectionMode_UpdateTx
  * Description  : AAF_ProtectionMode(Tx) 산출 - 사양 5.3.8 Byte3 bit7
  *                "error 가 있고 failsafety 로 flap 을 열 수 있는 AAF" 일 때만 1.

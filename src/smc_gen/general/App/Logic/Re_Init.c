@@ -158,53 +158,26 @@ void Step_InitAndCheck(void)
     if ((normal_shutdown_wait == ON) && (LDCRdy == ON) && (lin_bus_inactive_flag == OFF))
     {
         Position_Temporary_read();                      /* normal_shutdown_wait = OFF */
-        G_Timer1msFlag.LdcOffFlag = 0U;
-        G_Timer1ms.LdcOff = 0U;
-        ldc_state = LDC_STATE_READY;
     }
 
-    /* Ready 수신 이력 있음 + 정상 종료 대기 아님 */
-    if ((ldc_state != LDC_STATE_NOT_READY) && (normal_shutdown_wait == OFF))
+    /* LDCRdy 1 -> 0 후 300ms 경과 (명령 무시 구간) : 위치 백업 + Initial value 송신 (사양 5.3.11)
+       Sleep 시퀀스 중(lin_bus_inactive_flag ON)에는 보류 : Sleep 최종 제어로 확정된 위치를
+       Sleep_Wakeup 이 판단하기 전에 Initial value 로 덮어 위치 미확정 -> 불필요한 Re_Init 되는 것 방지.
+       (MCU 전원 차단 시에는 Sleep_Execute 가 저장, 리셋 없는 Wake 시에는 Wake 후 다음 루프에서 저장) */
+    if ((LdcCheck_GetState() == LDC_OFF_COMMAND_IGNORE) &&
+        (normal_shutdown_wait == OFF) &&
+        (motor_start == OFF) &&
+        (lin_bus_inactive_flag == OFF) &&
+        (AAFx_Position_Status != FLAP_MOVING_STATUS) &&
+        (AAFx_InitStatus != DURING_INITIALIZATION))
     {
-        if (LDCRdy == OFF)
-        {
-            /* LDCRdy 1 -> 0 : 300ms 동안 마스터 명령 수행 후 명령 무시 + Initial value 송신 */
-            if (G_Timer1ms.LdcOff < LDC_OFF_IGNORE_TIME)
-            {
-                G_Timer1msFlag.LdcOffFlag = 1U;
-                ldc_state = LDC_STATE_OFF_COMMAND_ACCEPT;
-            }
-            else
-            {
-                G_Timer1msFlag.LdcOffFlag = 0U;
-                G_Timer1ms.LdcOff = LDC_OFF_IGNORE_TIME;   /* 포화 : 재진입 방지 */
-                ldc_state = LDC_STATE_OFF_COMMAND_IGNORE;
-
-                /* Sleep 시퀀스 중(lin_bus_inactive_flag ON)에는 보류 : Sleep 최종 제어로 확정된 위치를
-                   Sleep_Wakeup 이 판단하기 전에 Initial value 로 덮어 위치 미확정 -> 불필요한 Re_Init 되는 것 방지.
-                   (MCU 전원 차단 시에는 Sleep_Execute 가 저장, 리셋 없는 Wake 시에는 Wake 후 다음 루프에서 저장) */
-                if ((motor_start == OFF) &&
-                    (lin_bus_inactive_flag == OFF) &&
-                    (AAFx_Position_Status != FLAP_MOVING_STATUS) &&
-                    (AAFx_InitStatus != DURING_INITIALIZATION))
-                {
-                    Position_Temporary_write();         /* normal_shutdown_wait = ON */
-                }
-            }
-        }
-        else
-        {
-            G_Timer1msFlag.LdcOffFlag = 0U;
-            G_Timer1ms.LdcOff = 0U;                    /* Ready 유지 중 리셋 */
-            ldc_state = LDC_STATE_READY;
-        }
+        Position_Temporary_write();                     /* normal_shutdown_wait = ON */
     }
 
     if ((step_check_state == STEP_CHECK_WAIT) && (LDCRdy == ON))
     {
         FDL_Read();
         Step_LoadData();
-        ldc_state = LDC_STATE_READY;
 
         G_Timer1msFlag.MotorStepCheckFlag = 1U;
 
