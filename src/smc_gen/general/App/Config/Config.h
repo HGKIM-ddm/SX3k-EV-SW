@@ -219,7 +219,7 @@ typedef struct {
     unsigned int InitCheck;
     unsigned int StallCheck;
     unsigned int ProtectionMode;
-    unsigned int StallTime;
+    unsigned int Stall;
     unsigned int MotorDelay;
     unsigned int VoltCheckDelay;
     unsigned int DiagAutoMode;
@@ -241,8 +241,8 @@ typedef struct {
     unsigned int Timer3minuteSec;
     unsigned int HighSpeedExitCheck;
     unsigned int NrstCheck;
-    unsigned int MotorRunTime;
-    unsigned int LdcOffTime;
+    unsigned int MotorRun;
+    unsigned int LdcOff;
     unsigned int SleepGuard;
     unsigned int FaultTimer;
 } Global_Timer1msType;
@@ -255,7 +255,7 @@ typedef struct {
     unsigned int InitCheckFlag;
     unsigned int StallCheckFlag;
     unsigned int ProtectionModeFlag;
-    unsigned int StallTimeFlag;
+    unsigned int StallFlag;
     unsigned int MotorDelayFlag;
     unsigned int VoltCheckDelayFlag;
     unsigned int DiagAutoModeFlag;
@@ -275,8 +275,8 @@ typedef struct {
     unsigned int Timer3minuteFlag;
     unsigned int HighSpeedExitCheckFlag;
     unsigned int NrstCheckFlag;
-    unsigned int MotorRunTimeFlag;
-    unsigned int LdcOffTimeFlag;
+    unsigned int MotorRunFlag;
+    unsigned int LdcOffFlag;
     unsigned int SleepGuardFlag;
     unsigned int FaultTimerFlag;
 } Global_Timer1msFlagType;

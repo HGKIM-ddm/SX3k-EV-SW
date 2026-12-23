@@ -168,8 +168,8 @@ void AAF_SetType(void)
 	//init
 	aaf_step = AAF_INITIALIZATION;
 	aaf_init_step = WAIT_INITIALIZATION;
-	AAF_Tx_Position = UNKOWN_POSITION;
-	AAFx_Position_Status = Unknown_Status;
+	AAF_Tx_Position = UNKNOWN_POSITION;
+	AAFx_Position_Status = UNKNOWN_STATUS;
 	AAFx_InitStatus = DURING_INITIALIZATION;
 }
 

@@ -20,8 +20,8 @@ void FaultCheck_OnMotorStart(void)
     fault_prev           = 0U;
     fault_debounce_count = 0U;
  
-    G_Timer1ms.MotorRunTime         = 0U;
-    G_Timer1msFlag.MotorRunTimeFlag = 1U;
+    G_Timer1ms.MotorRun         = 0U;
+    G_Timer1msFlag.MotorRunFlag = 1U;
 }
  
 /***********************************************************************************************************************
@@ -34,8 +34,8 @@ void FaultCheck_OnMotorStop(void)
     fault_prev           = 0U;
     fault_debounce_count = 0U;
  
-    G_Timer1msFlag.MotorRunTimeFlag = 0U;
-    G_Timer1ms.MotorRunTime         = 0U;
+    G_Timer1msFlag.MotorRunFlag = 0U;
+    G_Timer1ms.MotorRun         = 0U;
 }
  
 /***********************************************************************************************************************
@@ -134,7 +134,7 @@ void FaultCheck_Sample(void)
     }
  
     fault_judged      = 1U;
-    fault_latency_ms  = (uint16_t)G_Timer1ms.MotorRunTime;
+    fault_latency_ms  = (uint16_t)G_Timer1ms.MotorRun;
     fault_battery_adc = (uint16_t)bat_adc;    /* 폴트 순간 ADC (평균 아님) */
  
     if (fault_latency_ms < FAULT_SHORT_OPEN_BOUNDARY)

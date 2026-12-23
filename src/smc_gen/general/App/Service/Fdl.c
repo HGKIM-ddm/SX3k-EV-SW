@@ -33,7 +33,7 @@ void FDL_Write(void)
 	position_init_complete_memory_write = position_init_complete;
 	limit_memory_write = limit_step_position;
 
-	if ((AAF_LINOut == 0x00U) && (normal_shutdown_wait == ON) && (reinit_request_flag == OFF))
+	if ((AAF_LINOut == OFF) && (normal_shutdown_wait == ON) && (reinit_request_flag == OFF))
 	{
 		position_memory_write = AAF_Tx_Position_Temporary;
 		position_status_memory_write = AAFx_Position_Status_Temporary;
@@ -149,10 +149,10 @@ void FDL_Read(void)
 		close_memory_read           = 0U;
         open_memory_read            = 0U;
         now_step_memory_read        = 0U;
-        position_memory_read        = UNKOWN_POSITION;
+        position_memory_read        = UNKNOWN_POSITION;
         position_init_complete_memory_read = OFF;
         limit_memory_read           = 0U;
-        position_status_memory_read = Unknown_Status;
+        position_status_memory_read = UNKNOWN_STATUS;
         AAFx_InitStatus_memory_read = DURING_INITIALIZATION;
         DTC_memory_read             = 0U;
         shutdown_state_memory_read  = SHUTDOWN_STATE_ERROR;
@@ -201,13 +201,13 @@ void FDL_Read(void)
 	now_step_memory_read |= ((unsigned int)(r_buff[5U] >> 16U) & 0xFFFFu) << 16U;
 	#endif
 	
-	if (position_status_memory_read >= Memory_Range_Break)
+	if (position_status_memory_read >= MEMORY_RANGE_BREAK)
 	{
-		position_status_memory_read = Memory_Range_Init;
+		position_status_memory_read = MEMORY_RANGE_INIT;
 	}
-	if (AAFx_InitStatus_memory_read >= Memory_Range_Break)
+	if (AAFx_InitStatus_memory_read >= MEMORY_RANGE_BREAK)
 	{
-		AAFx_InitStatus_memory_read = Memory_Range_Init;
+		AAFx_InitStatus_memory_read = MEMORY_RANGE_INIT;
 	}
 }
 
@@ -217,8 +217,8 @@ void Position_Temporary_write(void)
     AAFx_Position_Status_Temporary = AAFx_Position_Status;
     AAFx_InitStatus_Temporary = AAFx_InitStatus;
 
-    AAF_Tx_Position = UNKOWN_POSITION;
-    AAFx_Position_Status = Unknown_Status;
+    AAF_Tx_Position = UNKNOWN_POSITION;
+    AAFx_Position_Status = UNKNOWN_STATUS;
     AAFx_InitStatus = DURING_INITIALIZATION;
 
     normal_shutdown_wait = ON;

@@ -24,10 +24,10 @@ static void Init_StartMotor(uint8_t next_step, uint8_t dir, uint8_t is_case0)
     
     // (Case 0, 6, 9)
     motor_stall_flag = MOTOR_NORMAL;
-    G_Timer1ms.StallTime = 0U;
+    G_Timer1ms.Stall = 0U;
     G_Timer1ms.TrqCheck = 0U;
-    AAF_Tx_Position = UNKOWN_POSITION;
-    AAFx_Position_Status = Unknown_Status;
+    AAF_Tx_Position = UNKNOWN_POSITION;
+    AAFx_Position_Status = UNKNOWN_STATUS;
     antipinch_previous_action = INITIALIZATION;
     G_Timer1ms.InitCheck = 0U;
     G_Timer1msFlag.InitCheckFlag = 1U; 
@@ -127,8 +127,8 @@ static void Init_MoveLimitPosition(void)
 		Motor_On();							 // drv on
 
 		motor_stall_flag = MOTOR_NORMAL; // stall reset
-		// G_Timer1msFlag.StallTimeFlag = 0;			 stall reset
-		G_Timer1ms.StallTime = 0U;							  // stall reset
+		// G_Timer1msFlag.StallFlag = 0;			 stall reset
+		G_Timer1ms.Stall = 0U;							  // stall reset
 		G_Timer1ms.TrqCheck = 0U;
 
 		init_move_step = 14U;

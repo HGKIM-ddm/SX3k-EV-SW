@@ -33,7 +33,7 @@ static uint8_t Lin_ParseUiCommand(void)
     /* ---------------- 위치 초기화 (Byte2 bit0) ---------------- */
     Re_Init_check = (unsigned int)(ID_chk_rxdata[2U] & 0x01U);
 
-    if (Re_Init_check == 0x01U)
+    if (Re_Init_check == ON)
     {
         Re_Init_check_flag = ON;
     }
@@ -49,12 +49,12 @@ static uint8_t Lin_ParseUiCommand(void)
 
         /* 토크 테스트 종료 */
         AAF_Maximum_Torque_Test_Mode = OFF;
-        torque_test_position         = UNKOWN_POSITION;
+        torque_test_position         = UNKNOWN_POSITION;
 
         /* 초기화 관련 상태 정리. 주행 중에도 걸릴 수 있으므로 이전 주행 명령을 지운다.
          * AAF2 / AAF3 는 CONFIG_AAF_INDEX = AAF_1 빌드에서 소비처가 없어 건드리지 않는다. */
         position_init_complete       = OFF;
-        AAF1_TargetPosition          = UNKOWN_POSITION;
+        AAF1_TargetPosition          = UNKNOWN_POSITION;
 
         Re_Init();
 
@@ -75,7 +75,7 @@ static uint8_t Lin_ParseUiCommand(void)
         {
         case 0x3BU: trq_pos = OPEN;            break;
         case 0x38U: trq_pos = CLOSE;           break;
-        case 0x3FU: trq_pos = UNKOWN_POSITION; break;   /* STOP */
+        case 0x3FU: trq_pos = UNKNOWN_POSITION; break;   /* STOP */
         default:                               break;   /* 토크 명령 아님 */
         }
 
@@ -155,8 +155,8 @@ static void Lin_RequestStepStart(uint8_t effective_command)
     if (aaf_action_complete_chk == FLAP_STOP)
     {
         if ((effective_command != AAF_Tx_Position) &&
-            (AAF_Tx_Position != UNKOWN_POSITION) &&
-            (effective_command != UNKOWN_POSITION))
+            (AAF_Tx_Position != UNKNOWN_POSITION) &&
+            (effective_command != UNKNOWN_POSITION))
         {
             step_start_flag = ON;
         }
@@ -248,8 +248,8 @@ static void Lin_UpdateCommand(uint8_t target_select)
         lin_aaf_command = DIAG_MODE_AUTO;
         break;
 
-    case UNKOWN_POSITION:
-        lin_aaf_command = UNKOWN_POSITION;
+    case UNKNOWN_POSITION:
+        lin_aaf_command = UNKNOWN_POSITION;
         break;
 
     default:
@@ -346,7 +346,7 @@ void Lin_CheckAAF1RxData(void){
         case 0x04U: AAF1_TargetPosition_select = DIAG_MODE_OPEN; break;
         case 0x05U: AAF1_TargetPosition_select = DIAG_MODE_CLOSE; break;
         case 0x06U: AAF1_TargetPosition_select = DIAG_MODE_AUTO; break;
-        case 0x07U: AAF1_TargetPosition_select = UNKOWN_POSITION; break;
+        case 0x07U: AAF1_TargetPosition_select = UNKNOWN_POSITION; break;
         default: break;
     }
 
@@ -370,7 +370,7 @@ void Lin_CheckAAF2RxData(void){
         case 0x04U: AAF2_TargetPosition_select = DIAG_MODE_OPEN; break;
         case 0x05U: AAF2_TargetPosition_select = DIAG_MODE_CLOSE; break;
         case 0x06U: AAF2_TargetPosition_select = DIAG_MODE_AUTO; break;
-        case 0x07U: AAF2_TargetPosition_select = UNKOWN_POSITION; break;
+        case 0x07U: AAF2_TargetPosition_select = UNKNOWN_POSITION; break;
         default: break;
     }
 
@@ -394,7 +394,7 @@ void Lin_CheckAAF3RxData(void){
         case 0x04U: AAF3_TargetPosition_select = DIAG_MODE_OPEN; break;
         case 0x05U: AAF3_TargetPosition_select = DIAG_MODE_CLOSE; break;
         case 0x06U: AAF3_TargetPosition_select = DIAG_MODE_AUTO; break;
-        case 0x07U: AAF3_TargetPosition_select = UNKOWN_POSITION; break;
+        case 0x07U: AAF3_TargetPosition_select = UNKNOWN_POSITION; break;
         default: break;
     }
 
@@ -499,7 +499,7 @@ void Lin_TxCheck(void)
     case DIAG_MODE_AUTO:
         AAF_Tx_Position_LIN = 0x06U;
         break;
-    case UNKOWN_POSITION:
+    case UNKNOWN_POSITION:
         AAF_Tx_Position_LIN = 0x07U;
         break;
     default:

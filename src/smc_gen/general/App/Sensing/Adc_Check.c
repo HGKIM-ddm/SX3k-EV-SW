@@ -111,7 +111,7 @@ void ADC_TrqCountSample(void)
         st  = (uint8_t)((motor_stall_flag == MOTOR_STALL)             ? 0x01U : 0x00U);
         st |= (uint8_t)((antipinch_action_on == ON)                   ? 0x02U : 0x00U);
         st |= (uint8_t)((trq_cnt_valid == 1U)                         ? 0x04U : 0x00U);
-        st |= (uint8_t)((G_Timer1ms.StallTime >= STALL_CHK_WAIT_TIME) ? 0x08U : 0x00U);
+        st |= (uint8_t)((G_Timer1ms.Stall >= STALL_CHK_WAIT_TIME) ? 0x08U : 0x00U);
         st |= (uint8_t)(((stall_count > 3U) ? 3U : stall_count) << 4U);
         st |= (uint8_t)((dir_state & 0x03U) << 6U);   /* bit6-7 : 0 CLOSE / 1 OPEN_1ST / 2 OPEN_2ND / 3 OPEN */
 

@@ -10,9 +10,9 @@ void Protection_Abort(void)
 {
     if (protection_Mode_step != 0U)
     {
-        lin_aaf_command      = UNKOWN_POSITION;
-        AAF_Tx_Position      = UNKOWN_POSITION;
-        AAFx_Position_Status = Unknown_Status;
+        lin_aaf_command      = UNKNOWN_POSITION;
+        AAF_Tx_Position      = UNKNOWN_POSITION;
+        AAFx_Position_Status = UNKNOWN_STATUS;
         AAFx_InitStatus      = DURING_INITIALIZATION;
         reinit_request_flag  = ON;
     }
@@ -63,8 +63,8 @@ static void Protection_Delay(void)
  ***********************************************************************************************************************/
 static void Protection_StartMotor(void)
 {
-    // if(((adc_avr >= ADC_UNDER_VOLTAGE_7V) && (adc_avr <= ADC_UNDER_VOLTAGE_9V)) || ((adc_avr >= ADC_OVER_VOLTAGE_16V) && (adc_avr <= ADC_OVER_VOLTAGE_18V)) || (AAF_ProtectionMode_Rx == ON))
-    // if(((adc_avr >= ADC_OVER_VOLTAGE_16V) && (adc_avr <= ADC_OVER_VOLTAGE_18V)) || (AAF_ProtectionMode_Rx == ON) && (AAF_Tx_Position != OPEN))   
+    // if(((adc_avr >= ADC_LOW_VOLTAGE_7V) && (adc_avr <= ADC_LOW_VOLTAGE_9V)) || ((adc_avr >= ADC_HIGH_VOLTAGE_16V) && (adc_avr <= ADC_HIGH_VOLTAGE_18V)) || (AAF_ProtectionMode_Rx == ON))
+    // if(((adc_avr >= ADC_HIGH_VOLTAGE_16V) && (adc_avr <= ADC_HIGH_VOLTAGE_18V)) || (AAF_ProtectionMode_Rx == ON) && (AAF_Tx_Position != OPEN))   
     if ((AAF_Tx_Position != OPEN))
 	{
         Motor_Open2();                    // dir OPEN
@@ -72,7 +72,7 @@ static void Protection_StartMotor(void)
 
         G_Timer1msFlag.StallCheckFlag = ON;    // test
         motor_stall_flag = MOTOR_NORMAL; // stall reset
-        G_Timer1ms.StallTime = 0U;          // stall reset
+        G_Timer1ms.Stall = 0U;          // stall reset
         protection_Mode_step = 3U;
         G_Timer1msFlag.InitCheckFlag = 1U; // test
     }
@@ -99,9 +99,9 @@ static void Protection_StallCheck(void)
 
         G_Timer1msFlag.InitCheckFlag = 0U;
         G_Timer1ms.InitCheck = 0U;
-        AAF_Tx_Position = UNKOWN_POSITION;
+        AAF_Tx_Position = UNKNOWN_POSITION;
         AAFx_InitStatus = DURING_INITIALIZATION;
-        AAFx_Position_Status = Unknown_Status;
+        AAFx_Position_Status = UNKNOWN_STATUS;
         protection_Mode_step = 4U;
     }
 }
@@ -115,9 +115,9 @@ static void Protection_StallCheck(void)
  ***********************************************************************************************************************/
 static void Protection_UpdateFinal(void)
 {
-    AAF_Tx_Position = UNKOWN_POSITION;
+    AAF_Tx_Position = UNKNOWN_POSITION;
     AAFx_InitStatus = DURING_INITIALIZATION;
-    AAFx_Position_Status = Unknown_Status;
+    AAFx_Position_Status = UNKNOWN_STATUS;
     // FDL_Write();
     if ((protection_function == OFF) && (voltage_protection_function == OFF)) 
     {
@@ -192,8 +192,8 @@ static void ProtectionMode_UpdateTx(void)
     }
     /* 3. 전압 보호 Open 시도 구간 (7~9V / 16~18V). 7V 이하 / 18V 이상은 즉시 정지이므로 0 */
     else if ((voltage_protection_function == ON) &&
-             (adc_avr > ADC_UNDER_VOLTAGE_7V) &&
-             (adc_avr < ADC_OVER_VOLTAGE_18V))
+             (adc_avr > ADC_LOW_VOLTAGE_7V) &&
+             (adc_avr < ADC_HIGH_VOLTAGE_18V))
     {
         tx = ON;
     }

@@ -1,5 +1,5 @@
-#ifndef Service_H
-#define Service_H
+#ifndef SERVICE_H
+#define SERVICE_H
 
 #include "Config.h"
 #include "Dio.h"

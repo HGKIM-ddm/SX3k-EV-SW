@@ -23,8 +23,8 @@ static uint8_t Sleep_AbortOnFault(void)
     aaf_step      = AAF_INITIALIZATION;
     aaf_init_step = WAIT_INITIALIZATION;
 
-    AAF_Tx_Position      = UNKOWN_POSITION;
-    AAFx_Position_Status = Unknown_Status;
+    AAF_Tx_Position      = UNKNOWN_POSITION;
+    AAFx_Position_Status = UNKNOWN_STATUS;
     AAFx_InitStatus      = DURING_INITIALIZATION;
 
     motor_stall_flag = MOTOR_NORMAL;
@@ -82,7 +82,7 @@ static void Sleep_Delay(void)
  ***********************************************************************************************************************/
 static void Sleep_ParsingCommand(void)
 {
-    if (AAF_LINOut == 0x00U)
+    if (AAF_LINOut == OFF)
     {
         if (ldc_state == LDC_STATE_NOT_READY)
         {
@@ -112,7 +112,7 @@ static void Sleep_ParsingCommand(void)
             sleep_step = 8U;
         }
     }
-    else if (AAF_LINOut == 0x01U)
+    else if (AAF_LINOut == ON)
     {
         Motor_Wakeup();
 
@@ -143,7 +143,7 @@ static void Sleep_StartMotor(void)
         Motor_On(); 
 
         motor_stall_flag = MOTOR_NORMAL;
-        G_Timer1ms.StallTime = 0U;
+        G_Timer1ms.Stall = 0U;
         G_Timer1ms.TrqCheck = 0U;
         
         sleep_step = 4U;
@@ -154,7 +154,7 @@ static void Sleep_StartMotor(void)
         Motor_On(); 
 
         motor_stall_flag = MOTOR_NORMAL;
-        G_Timer1ms.StallTime = 0U;
+        G_Timer1ms.Stall = 0U;
         G_Timer1ms.TrqCheck = 0U;
         
         sleep_step = 4U;
@@ -195,14 +195,14 @@ static void Sleep_CheckCompletion(void)
         if ((reinit_request_flag == ON) || (range_valid == 0U))
         {
             /* 위치 미확정 : Initial value 유지 → Wake 시 위치초기화 (사양서 3.6) */
-            AAF_Tx_Position      = UNKOWN_POSITION;
-            AAFx_Position_Status = Unknown_Status;
+            AAF_Tx_Position      = UNKNOWN_POSITION;
+            AAFx_Position_Status = UNKNOWN_STATUS;
             AAFx_InitStatus      = DURING_INITIALIZATION;
         }
         else
         {
             AAF_Tx_Position = aaf_action;
-            AAFx_Position_Status = Open_Status;
+            AAFx_Position_Status = OPEN_STATUS;
             AAFx_InitStatus = NORMAL_FINISHED_INITIALIZATION;
             Operate_SelectTxPostion();
         }
@@ -229,7 +229,7 @@ static void Sleep_CheckCompletion(void)
     {
         Motor_Off();
         AAF_Tx_Position = CLOSE;
-        AAFx_Position_Status = Close_Status;
+        AAFx_Position_Status = CLOSE_STATUS;
         AAFx_InitStatus = NORMAL_FINISHED_INITIALIZATION;
         Operate_SelectTxPostion();
         aaf_step = FINISHED_OPERATE;
@@ -242,15 +242,15 @@ static void Sleep_CheckCompletion(void)
         motor_stall_flag = MOTOR_NORMAL;
         aaf_step = AAF_INITIALIZATION;
         aaf_init_step = WAIT_INITIALIZATION;
-        AAF_Tx_Position = UNKOWN_POSITION;
-        AAFx_Position_Status = Unknown_Status;
+        AAF_Tx_Position = UNKNOWN_POSITION;
+        AAFx_Position_Status = UNKNOWN_STATUS;
         AAFx_InitStatus = DURING_INITIALIZATION;
         Sleep_Stall    = ON;
         sleep_step = 5U;
     }
     else
     {
-        if ((protection_function == ON) || ((Open_fault_check == 1U) || (Short_fault_check == 1U)) || ((AAFx_InitStatus == DURING_INITIALIZATION) && (adc_avr <= ADC_UNDER_VOLTAGE_7V)))
+        if ((protection_function == ON) || ((Open_fault_check == 1U) || (Short_fault_check == 1U)) || ((AAFx_InitStatus == DURING_INITIALIZATION) && (adc_avr <= ADC_LOW_VOLTAGE_7V)))
         {
             Error_UnknownStatus();
             sleep_step = 8U;
@@ -308,7 +308,7 @@ static void Sleep_StallOpen(void)
 
     /* 스톨 상태 및 타이머 초기화 */
     motor_stall_flag = MOTOR_NORMAL;
-    G_Timer1ms.StallTime = 0U;
+    G_Timer1ms.Stall = 0U;
     G_Timer1ms.TrqCheck = 0U;
 
     /* OPEN 방향 복귀 완료 여부 확인 단계로 이동 */
@@ -358,7 +358,7 @@ static void Sleep_StallStop(void)
             Motor_Off();
 
             AAF_Tx_Position      = CLOSE;
-            AAFx_Position_Status = Close_Status;
+            AAFx_Position_Status = CLOSE_STATUS;
             AAFx_InitStatus      = NORMAL_FINISHED_INITIALIZATION;
 
             Operate_SelectTxPostion();
@@ -373,8 +373,8 @@ static void Sleep_StallStop(void)
             aaf_step      = AAF_INITIALIZATION;
             aaf_init_step = WAIT_INITIALIZATION;
 
-            AAF_Tx_Position      = UNKOWN_POSITION;
-            AAFx_Position_Status = Unknown_Status;
+            AAF_Tx_Position      = UNKNOWN_POSITION;
+            AAFx_Position_Status = UNKNOWN_STATUS;
             AAFx_InitStatus      = DURING_INITIALIZATION;
 
             motor_stall_flag = MOTOR_NORMAL;
@@ -405,22 +405,22 @@ static void Sleep_Execute(void)
 
     if (G_Timer1ms.LinBusInactive >= LIN_BUS_CHK_TIME_4_SEC)
     {
-        if ((AAF_Tx_Position == UNKOWN_POSITION) ||
-            (AAFx_Position_Status == Unknown_Status) ||
+        if ((AAF_Tx_Position == UNKNOWN_POSITION) ||
+            (AAFx_Position_Status == UNKNOWN_STATUS) ||
             (AAFx_InitStatus == DURING_INITIALIZATION))
         {
             aaf_init_step = WAIT_INITIALIZATION;
-            AAF_Tx_Position = UNKOWN_POSITION;
-            AAFx_Position_Status = Unknown_Status;
+            AAF_Tx_Position = UNKNOWN_POSITION;
+            AAFx_Position_Status = UNKNOWN_STATUS;
             AAFx_InitStatus = DURING_INITIALIZATION;
         }
 
-        if ((AAF_LINOut == 0x00U) &&
+        if ((AAF_LINOut == OFF) &&
             (ldc_state != LDC_STATE_NOT_READY) &&
             (motor_start == OFF) &&
-            (AAF_Tx_Position != UNKOWN_POSITION) &&
-            (AAFx_Position_Status != Unknown_Status) &&
-            (AAFx_Position_Status != FlapMoving_Status) &&
+            (AAF_Tx_Position != UNKNOWN_POSITION) &&
+            (AAFx_Position_Status != UNKNOWN_STATUS) &&
+            (AAFx_Position_Status != FLAP_MOVING_STATUS) &&
             (AAFx_InitStatus == NORMAL_FINISHED_INITIALIZATION))
         {
             Position_Temporary_write();             /* normal_shutdown_wait = ON */
@@ -720,16 +720,16 @@ void Sleep_Wakeup(void)
 
         /* 6. 위치 확정 여부에 따른 복귀 (상태 기반 판단) */
         if ((AAFx_InitStatus      != NORMAL_FINISHED_INITIALIZATION) ||
-            (AAFx_Position_Status == Unknown_Status)                 ||
-            (AAFx_Position_Status == FlapMoving_Status)              ||
-            (AAF_Tx_Position      == UNKOWN_POSITION))
+            (AAFx_Position_Status == UNKNOWN_STATUS)                 ||
+            (AAFx_Position_Status == FLAP_MOVING_STATUS)              ||
+            (AAF_Tx_Position      == UNKNOWN_POSITION))
         {
             /* 위치 미확정 : Initial value 송신, 마스터 명령 무시 */
             aaf_step      = AAF_INITIALIZATION;
             aaf_init_step = WAIT_INITIALIZATION;
 
-            AAF_Tx_Position      = UNKOWN_POSITION;
-            AAFx_Position_Status = Unknown_Status;
+            AAF_Tx_Position      = UNKNOWN_POSITION;
+            AAFx_Position_Status = UNKNOWN_STATUS;
             AAFx_InitStatus      = DURING_INITIALIZATION;
 
             /* 이번 사이클 Step_Check 완료 이후면 재초기화 요청.

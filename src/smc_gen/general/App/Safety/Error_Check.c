@@ -58,7 +58,7 @@ static uint8_t Error_CheckVoltage(void)
     if (adc_avr == 0U) return 0U;                           
  
     /* 1. 저전압 (Under Voltage) */
-    if (adc_avr <= ADC_UNDER_VOLTAGE_7V)
+    if (adc_avr <= ADC_LOW_VOLTAGE_7V)
     {
         Error_UnknownStatus();                           
         AAFx_Low_Volt = UNDER_VOLTAGE;
@@ -67,7 +67,7 @@ static uint8_t Error_CheckVoltage(void)
  
     if ((AAFx_Low_Volt == UNDER_VOLTAGE))
     {
-        if (adc_avr >= ADC_UNDER_VOLTAGE_9V)
+        if (adc_avr >= ADC_LOW_VOLTAGE_9V)
         {
             AAFx_Low_Volt = NO_ERROR;
             Under_Voltage_Deceted = 0U;
@@ -77,7 +77,7 @@ static uint8_t Error_CheckVoltage(void)
 
         }
     }
-    else if (adc_avr <= ADC_UNDER_VOLTAGE_8_5V)
+    else if (adc_avr <= ADC_LOW_VOLTAGE_8_5V)
     {
         if (Under_Voltage_Deceted == 0U)
         {
@@ -106,7 +106,7 @@ static uint8_t Error_CheckVoltage(void)
     }
  
     /* 2. 과전압 (Over Voltage) */
-    if (adc_avr >= ADC_OVER_VOLTAGE_18V)
+    if (adc_avr >= ADC_HIGH_VOLTAGE_18V)
     {
         Error_UnknownStatus();                           
         AAFx_Over_Volt = OVER_VOLTAGE;
@@ -115,7 +115,7 @@ static uint8_t Error_CheckVoltage(void)
  
     if ((AAFx_Over_Volt == OVER_VOLTAGE))
     {
-        if (adc_avr <= ADC_OVER_VOLTAGE_16V)
+        if (adc_avr <= ADC_HIGH_VOLTAGE_16V)
         {
             AAFx_Over_Volt = NO_ERROR;
             Over_Voltage_Deceted = 0U;
@@ -126,7 +126,7 @@ static uint8_t Error_CheckVoltage(void)
     }
     else
     {
-        if (adc_avr >= ADC_OVER_VOLTAGE_16_5V)
+        if (adc_avr >= ADC_HIGH_VOLTAGE_16_5V)
         {
             if (Over_Voltage_Deceted == 0U)
             {
@@ -194,8 +194,8 @@ static void Error_CheckShort(void)
         motor_Short_chk_count++;
         Motor_Off();
         AAFx_InitStatus = DURING_INITIALIZATION;          
-        AAF_Tx_Position = UNKOWN_POSITION;
-        AAFx_Position_Status = Unknown_Status;
+        AAF_Tx_Position = UNKNOWN_POSITION;
+        AAFx_Position_Status = UNKNOWN_STATUS;
     }
     else if (Short_Detected == 1U)
     {
@@ -204,7 +204,7 @@ static void Error_CheckShort(void)
             Drv8434a_FaultClear();
             FaultCheck_Clear();
             motor_stall_flag = MOTOR_NORMAL;
-            G_Timer1ms.StallTime = 0U;
+            G_Timer1ms.Stall = 0U;
             Short_fault_check = 1U;
         }
 
@@ -269,8 +269,8 @@ static void Error_CheckOpen(void)
         motor_Open_chk_count++;
         Motor_Off();
         AAFx_InitStatus = DURING_INITIALIZATION;         
-        AAF_Tx_Position = UNKOWN_POSITION;
-        AAFx_Position_Status = Unknown_Status;
+        AAF_Tx_Position = UNKNOWN_POSITION;
+        AAFx_Position_Status = UNKNOWN_STATUS;
     }
     else if (Open_Detected == 1U)
     {
@@ -279,7 +279,7 @@ static void Error_CheckOpen(void)
             Drv8434a_FaultClear();
             FaultCheck_Clear();
             motor_stall_flag = MOTOR_NORMAL;
-            G_Timer1ms.StallTime = 0U;
+            G_Timer1ms.Stall = 0U;
             Open_fault_check = 1U;
         }
  
@@ -485,8 +485,8 @@ void Error_UnknownStatus(void)
 {
 	Motor_Off();
     
-	AAF_Tx_Position = UNKOWN_POSITION;
-	AAFx_Position_Status = Unknown_Status;
+	AAF_Tx_Position = UNKNOWN_POSITION;
+	AAFx_Position_Status = UNKNOWN_STATUS;
 	AAFx_InitStatus = DURING_INITIALIZATION;
 	AAFx_SNSR1_Position = Initial_Value;
 	AAFx_SNSR2_Position = Initial_Value;

@@ -194,12 +194,12 @@
 #define DIAG_MODE_OPEN 4U
 #define DIAG_MODE_CLOSE 5U
 #define DIAG_MODE_AUTO 6U
-#define UNKOWN_POSITION 7U
+#define UNKNOWN_POSITION 7U
 
-#define Unknown_Status 0U
-#define Open_Status 1U
-#define Close_Status 2U
-#define FlapMoving_Status 3U
+#define UNKNOWN_STATUS 0U
+#define OPEN_STATUS 1U
+#define CLOSE_STATUS 2U
+#define FLAP_MOVING_STATUS 3U
 
 #define FLAP_START 0U
 #define FLAP_MOVING 1U
@@ -243,16 +243,16 @@
 /***********************************************************************************************************************
  * 5. ADC & Voltage Thresholds Defines
 ***********************************************************************************************************************/
-#define ADC_UNDER_VOLTAGE_7V 618U	 
-#define ADC_UNDER_VOLTAGE_8_5V 764U	 //714
-#define ADC_UNDER_VOLTAGE_9V 814U
+#define ADC_LOW_VOLTAGE_7V 618U	 
+#define ADC_LOW_VOLTAGE_8_5V 764U	 //714
+#define ADC_LOW_VOLTAGE_9V 814U
 #define ADC_VOLTAGE_10V 914U   
 #define ADC_VOLTAGE_10_5V 964U 
 #define ADC_VOLTAGE_14V 1313U	
 #define ADC_VOLTAGE_15V 1412U
-#define ADC_OVER_VOLTAGE_16V 1512U	 
-#define ADC_OVER_VOLTAGE_16_5V 1561U //1611
-#define ADC_OVER_VOLTAGE_18V 1710U	 
+#define ADC_HIGH_VOLTAGE_16V 1512U	 
+#define ADC_HIGH_VOLTAGE_16_5V 1561U //1611
+#define ADC_HIGH_VOLTAGE_18V 1710U	 
 
 #define LOW_VOLTAGE 1U
 #define NORMAL_VOLTAGE 2U
@@ -302,9 +302,9 @@
 #define OPEN_CIRCUIT 1U
 #define SHORT_CIRCUIT_BATTERY 1U
 #define SHORT_CIRCUIT_GROUND 1U
-#define No_ErrorStatus 0U
-#define Open_ErrorStatus 1U
-#define Close_ErrorStatus 2U
+#define NO_ERROR_STATUS 0U
+#define OPEN_ERROR_STATUS 1U
+#define CLOSE_ERROR_STATUS 2U
 
 // --- Sensors & Types ---
 #define SENSOR_NO 0U
@@ -331,8 +331,8 @@
 #define STEP_CHECK_DONE               1U   /* Flash 로드 + Step_Check 완료 */
 #define STEP_CHECK_SAVED              2U   /* 이번 사이클 위치 초기화 정상 완료 후 Flash 저장 */
 
-#define Memory_Range_Init 0U
-#define Memory_Range_Break 15U
+#define MEMORY_RANGE_INIT 0U
+#define MEMORY_RANGE_BREAK 15U
 
 #define ADC_Detect_Time 3000U
 

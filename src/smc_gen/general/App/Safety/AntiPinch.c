@@ -17,10 +17,10 @@ static void Antipinch_PrevOpen(void)
         G_Timer1msFlag.InitCheckFlag = 1U;     
 
         aaf_action = CLOSE;
-        AAFx_ErrorStatus = Open_ErrorStatus; 
+        AAFx_ErrorStatus = OPEN_ERROR_STATUS; 
         G_Timer1ms.TrqCheck = 0U;               
         motor_stall_flag = MOTOR_NORMAL; 
-        // G_Timer1ms.StallTime = 0U;
+        // G_Timer1ms.Stall = 0U;
         antipinch_step = 1U;
         break;
 
@@ -28,8 +28,8 @@ static void Antipinch_PrevOpen(void)
         if ((motor_stall_flag == MOTOR_STALL) || (G_Timer1ms.InitCheck >= 8000U))
         {
             Motor_Off();
-            G_Timer1msFlag.StallTimeFlag = 0U;
-            G_Timer1ms.StallTime = 0U; 
+            G_Timer1msFlag.StallFlag = 0U;
+            G_Timer1ms.Stall = 0U; 
             aaf_action = FLAP_STOP;
             G_Timer1msFlag.InitCheckFlag = 0U;
             G_Timer1ms.InitCheck = 0U;
@@ -61,7 +61,7 @@ static void Antipinch_PrevOpen(void)
         Motor_Open();    
         Motor_On();         
 
-        G_Timer1ms.StallTime = 0U;                                           
+        G_Timer1ms.Stall = 0U;                                           
         motor_stall_flag = MOTOR_NORMAL;                  
         G_Timer1ms.TrqCheck = 0U;
         aaf_action = antipinch_original_action; 
@@ -88,7 +88,7 @@ static void Antipinch_PrevOpen(void)
                 {
                     aaf_action = DIAG_MODE_OPEN;
                     aaf_step = AAF_WAITING;
-                    AAFx_ErrorStatus = No_ErrorStatus;
+                    AAFx_ErrorStatus = NO_ERROR_STATUS;
                     AAFx_InitStatus = NORMAL_FINISHED_INITIALIZATION;
                     Operate_SelectTxPostion();
                 }
@@ -96,7 +96,7 @@ static void Antipinch_PrevOpen(void)
                 {
                     aaf_action = DIAG_MODE_AUTO;
                     aaf_step = AAF_WAITING;
-                    AAFx_ErrorStatus = No_ErrorStatus;
+                    AAFx_ErrorStatus = NO_ERROR_STATUS;
                     AAFx_InitStatus = NORMAL_FINISHED_INITIALIZATION;
                     Operate_SelectTxPostion();
                 }
@@ -109,15 +109,15 @@ static void Antipinch_PrevOpen(void)
             {
                 AAF_Tx_Position = antipinch_original_action; 
                 AAFx_InitStatus = NORMAL_FINISHED_INITIALIZATION;
-                AAFx_ErrorStatus = No_ErrorStatus;
+                AAFx_ErrorStatus = NO_ERROR_STATUS;
                 Operate_SelectTxPostion();
             }
 
             fail_safety_flag = OFF;
             antipinch_action_on = OFF;
 
-            G_Timer1msFlag.StallTimeFlag = 0U;
-            G_Timer1ms.StallTime = 0U;
+            G_Timer1msFlag.StallFlag = 0U;
+            G_Timer1ms.Stall = 0U;
 
             antipinch_previous_action = ANTIWAIT;
             antipinch_step = 0U;
@@ -127,8 +127,8 @@ static void Antipinch_PrevOpen(void)
         else if ((motor_stall_flag == MOTOR_STALL) || (G_Timer1ms.InitCheck >= 8000U))
         {
             Motor_Off();
-            G_Timer1msFlag.StallTimeFlag = 0U;
-            G_Timer1ms.StallTime = 0U;
+            G_Timer1msFlag.StallFlag = 0U;
+            G_Timer1ms.Stall = 0U;
 
             G_Timer1msFlag.InitCheckFlag = 0U;
             G_Timer1ms.InitCheck = 0U;
@@ -136,7 +136,7 @@ static void Antipinch_PrevOpen(void)
             antipinch_previous_action = INITIALIZATION;
             antipinch_action_on = OFF;
 
-            if (LDCRdy != 0x01U)
+            if (LDCRdy != ON)
             {
                 /* 사양 5.2.7 : LDCRdy 0 이면 FS / Abnormal 없이 LIN Bus Inactive 를 따른다 (오류 신호 미송신)
                    Initial value 유지, 위치 초기화는 LDCRdy 1 수신 후 (Step_InitAndCheck) */
@@ -178,13 +178,13 @@ static void Antipinch_PrevClose(void)
         Motor_Open();   
         Motor_On();       
 
-        G_Timer1ms.StallTime = 0U;              
+        G_Timer1ms.Stall = 0U;              
         G_Timer1msFlag.InitCheckFlag = 1U;      
         motor_stall_flag = MOTOR_NORMAL; 
         G_Timer1ms.TrqCheck = 0U;
 
         aaf_action = OPEN;
-        AAFx_ErrorStatus = Close_ErrorStatus; 
+        AAFx_ErrorStatus = CLOSE_ERROR_STATUS; 
         antipinch_step = 1U;
         break;
 
@@ -226,7 +226,7 @@ static void Antipinch_PrevClose(void)
 
         motor_stall_flag = MOTOR_NORMAL; 
 
-        G_Timer1ms.StallTime = 0U;                                           
+        G_Timer1ms.Stall = 0U;                                           
         G_Timer1ms.TrqCheck = 0U;
 
         aaf_action = antipinch_original_action;
@@ -250,7 +250,7 @@ static void Antipinch_PrevClose(void)
                 {
                     aaf_action = DIAG_MODE_CLOSE;
                     aaf_step = AAF_WAITING;
-                    AAFx_ErrorStatus = No_ErrorStatus;
+                    AAFx_ErrorStatus = NO_ERROR_STATUS;
                     AAFx_InitStatus = NORMAL_FINISHED_INITIALIZATION;
                     Operate_SelectTxPostion();
                 }
@@ -258,7 +258,7 @@ static void Antipinch_PrevClose(void)
                 {
                     aaf_action = DIAG_MODE_AUTO;
                     aaf_step = AAF_WAITING;
-                    AAFx_ErrorStatus = No_ErrorStatus;
+                    AAFx_ErrorStatus = NO_ERROR_STATUS;
                     AAFx_InitStatus = NORMAL_FINISHED_INITIALIZATION;
                     Operate_SelectTxPostion();
                 }
@@ -271,15 +271,15 @@ static void Antipinch_PrevClose(void)
             {
                 AAF_Tx_Position = antipinch_original_action;
                 AAFx_InitStatus = NORMAL_FINISHED_INITIALIZATION;
-                AAFx_ErrorStatus = No_ErrorStatus;
+                AAFx_ErrorStatus = NO_ERROR_STATUS;
                 Operate_SelectTxPostion();
             }
 
             fail_safety_flag = OFF;
             antipinch_action_on = OFF;
 
-            G_Timer1msFlag.StallTimeFlag = 0U;
-            G_Timer1ms.StallTime = 0U;
+            G_Timer1msFlag.StallFlag = 0U;
+            G_Timer1ms.Stall = 0U;
 
             antipinch_previous_action = ANTIWAIT;
             antipinch_step = 0U;
@@ -307,7 +307,7 @@ static void Antipinch_PrevClose(void)
         motor_stall_flag = MOTOR_NORMAL; 
         G_Timer1ms.TrqCheck = 0U;
 
-        G_Timer1ms.StallTime = 0U;                                           
+        G_Timer1ms.Stall = 0U;                                           
 
         antipinch_step = 6U;
         break;
@@ -336,7 +336,7 @@ static void Antipinch_PrevClose(void)
             G_Timer1ms.StallCheck = 0U;      
             G_Timer1msFlag.StallCheckFlag = 0U; 
 
-            if (LDCRdy != 0x01U)
+            if (LDCRdy != ON)
             {
                 /* 사양 5.2.7 : LDCRdy 0 이면 FS / Abnormal 없이 LIN Bus Inactive 를 따른다 (오류 신호 미송신)
                    Initial value 유지, 위치 초기화는 LDCRdy 1 수신 후 (Step_InitAndCheck) */
@@ -392,8 +392,8 @@ void Antipinch_Move(void)
 {
     if (antipinch_action_on == ON)
     {
-        AAFx_Position_Status = Unknown_Status;
-        AAF_Tx_Position = UNKOWN_POSITION;
+        AAFx_Position_Status = UNKNOWN_STATUS;
+        AAF_Tx_Position = UNKNOWN_POSITION;
         AAFx_InitStatus = DURING_INITIALIZATION;
         
         if (antipinch_previous_action == OPEN)

@@ -11,9 +11,9 @@ void LimpHome_Abort(void)
 {
     if (LIMP_HOME_step != 0U)
     {
-        lin_aaf_command      = UNKOWN_POSITION;
-        AAF_Tx_Position      = UNKOWN_POSITION;
-        AAFx_Position_Status = Unknown_Status;
+        lin_aaf_command      = UNKNOWN_POSITION;
+        AAF_Tx_Position      = UNKNOWN_POSITION;
+        AAFx_Position_Status = UNKNOWN_STATUS;
         AAFx_InitStatus      = DURING_INITIALIZATION;
         reinit_request_flag  = ON;
     }
@@ -29,7 +29,7 @@ void LimpHome_Abort(void)
 void LimpHome_UpdateCount(void)
 {
     /* 진단 조건: 9V ~ 16V 사이의 전압 */
-    if ((adc_avr >= ADC_UNDER_VOLTAGE_9V) && (adc_avr <= ADC_OVER_VOLTAGE_16V))
+    if ((adc_avr >= ADC_LOW_VOLTAGE_9V) && (adc_avr <= ADC_HIGH_VOLTAGE_16V))
     {
         /* LIN 통신 에러 발생 시 카운트 증가 */
         if (g_lin_error_flag == 1U)
@@ -79,7 +79,7 @@ void Limp_Home(void)
 
 				G_Timer1msFlag.StallCheckFlag = ON;	 // test
 				motor_stall_flag = MOTOR_NORMAL; // stall reset
-				G_Timer1ms.StallTime = 0U;			 // stall reset
+				G_Timer1ms.Stall = 0U;			 // stall reset
 				LIMP_HOME_step = 1U;
 				G_Timer1msFlag.InitCheckFlag = 1U; // test
 			}
@@ -95,16 +95,16 @@ void Limp_Home(void)
 			Motor_Off();
 			G_Timer1msFlag.InitCheckFlag = 0U;
 			G_Timer1ms.InitCheck = 0U;
-			AAF_Tx_Position = UNKOWN_POSITION;
-			AAFx_Position_Status = Unknown_Status;
+			AAF_Tx_Position = UNKNOWN_POSITION;
+			AAFx_Position_Status = UNKNOWN_STATUS;
 			AAFx_InitStatus = DURING_INITIALIZATION;
 			aaf_step = FINISHED_OPERATE;
 			LIMP_HOME_step = 2U;
 		}
-		else if ((AAF_Tx_Position == OPEN) && (AAFx_Position_Status == Open_Status))
+		else if ((AAF_Tx_Position == OPEN) && (AAFx_Position_Status == OPEN_STATUS))
 		{
-			AAF_Tx_Position = UNKOWN_POSITION;
-			AAFx_Position_Status = Unknown_Status;
+			AAF_Tx_Position = UNKNOWN_POSITION;
+			AAFx_Position_Status = UNKNOWN_STATUS;
 			AAFx_InitStatus = DURING_INITIALIZATION;
 			aaf_step = FINISHED_OPERATE;
 			LIMP_HOME_step = 2U;
@@ -115,7 +115,7 @@ void Limp_Home(void)
 		}
 		break;
 	case 2:
-		if (AAFx_Position_Status == Open_Status)
+		if (AAFx_Position_Status == OPEN_STATUS)
 		{
 			FDL_Write();
 		}
