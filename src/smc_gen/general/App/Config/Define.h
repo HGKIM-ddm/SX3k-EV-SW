@@ -13,10 +13,10 @@
 #define MINUTE_3 180U 
 
 //For Torque Test
-#define ENABLE_AAF_UI
+// #define ENABLE_AAF_UI
 
 //For Step Range Test (위치초기화 스텝 범위 측정)
-#define STEP_CHECK_TEST
+// #define STEP_CHECK_TEST
 
 //For Bootloader
 #define UDS
@@ -45,13 +45,13 @@
 
 /* 펌웨어 버전 : 상위 니블 Major / 하위 니블 Minor */
 #define FW_VER_MAJOR  1        // 0.x : drv8889, 1.x : drv8434a
-#define FW_VER_MINOR  1
+#define FW_VER_MINOR  2
 #define FW_VER_PATCH  0        // ECU_VER 표기 전용 (미사용 0 고정)
 #define FW_VERSION    ((uint8_t)(((FW_VER_MAJOR) << 4U) | (FW_VER_MINOR)))
 
 /* 릴리즈 날짜 : 상위 니블 연도 끝자리 / 하위 니블 월 */
 #define REL_YEAR      6        // 2026
-#define REL_MONTH     11        // 11월
+#define REL_MONTH     12        // 12월
 #define RELEASE_DATE  ((uint8_t)(((REL_YEAR) << 4U) | (REL_MONTH)))
 
 /* 매크로 -> 문자열 */
