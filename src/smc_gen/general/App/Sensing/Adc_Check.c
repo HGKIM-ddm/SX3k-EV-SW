@@ -34,6 +34,8 @@ void ADC_TrqCountReset(void)
 void ADC_TrqCountSample(void)
 {
     G_Timer1msFlag.TrqCheckFlag = 1U;              /* 2 ms 샘플 타이머 구동 */
+
+    StallCheck_ChangeStallTh();                    /* 정지 중에만 차속별 임계값 갱신 */
  
     if (motor_start != ON)
     {
@@ -86,8 +88,6 @@ void ADC_TrqCountSample(void)
     /* 판정 : (2 ms 주기) */
     if (AAF_Maximum_Torque_Test_Mode == OFF)
     {
-        StallCheck_ChangeStallTh();
-
         if (FaultCheck_IsFaultActive() == 0U)
         {
             Stall_Check();

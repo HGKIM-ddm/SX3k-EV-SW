@@ -17,17 +17,56 @@
  *
  *  ※ 12bit ADC / AVREFH 5.0V 기준 → 819 counts / V
  **********************************************************************************************************************/
-static uint16_t stall_th_adc = STALL_TH;
+static uint16_t current_stall_th = STALL_TH;
+
+/* 차속 구간별 스톨 임계값 (풍압 ∝ 차속² 기준) */
+static const uint8_t  stall_th_speed_table[STALL_TH_TABLE_SIZE] = {60U, 90U, 120U, 150U, 180U};
+static const uint16_t stall_th_value_table[STALL_TH_TABLE_SIZE] = {677U, 603U, 500U, 364U, 200U};
+
+/***********************************************************************************************************************
+ * Function Name: StallCheck_GetSpeedStallTh
+ * Description  : 차속 구간에 해당하는 스톨 임계값을 구한다. 테이블 첫 차속 미만은 STALL_TH.
+ * Arguments    : speed - 차속 (km/h)
+ * Return Value : 스톨 임계값 (ADC count)
+ ***********************************************************************************************************************/
+static uint16_t StallCheck_GetSpeedStallTh(unsigned int speed)
+{
+    uint8_t  index;
+    uint16_t stall_th = STALL_TH;
+
+    for (index = 0U; index < STALL_TH_TABLE_SIZE; index++)
+    {
+        if (speed >= stall_th_speed_table[index])
+        {
+            stall_th = stall_th_value_table[index];
+        }
+    }
+
+    return stall_th;
+}
 
 /***********************************************************************************************************************
  * Function Name: StallCheck_ChangeStallTh
- * Description  : 동작 상태에 따라 SW 스톨 임계값을 선택한다.
- *                구 코드의 Drv8889_WriteCtrl6() SPI write 를 변수 대입으로 대체.
- * Called By    : ADC_TrqCountSample (2 ms 주기)
+ * Description  : 차속에 따라 SW 스톨 임계값을 선택한다.
+ *                정지 중에만 갱신하고, 구동 중에는 고정한다.
+ * Called By    : ADC_TrqCountSample (2 ms 주기, 모터 정지 여부와 무관하게 호출)
  ***********************************************************************************************************************/
 void StallCheck_ChangeStallTh(void)
 {
-    stall_th_adc = STALL_TH;  /* 정상 동작 구간 : 더 안정적으로 */
+    unsigned int speed = CR_Mcu_VehSpdInt_Kph;
+
+    /* 구동 중 임계값 변경 방지 */
+    if (motor_start == ON)
+    {
+        return;
+    }
+
+    if (speed == ERROR_SPEED)
+    {
+        speed = 0U;
+    }
+    //현재 stall_th 값
+    current_stall_th = StallCheck_GetSpeedStallTh(speed);
 }
 
 /***********************************************************************************************************************
@@ -36,7 +75,7 @@ void StallCheck_ChangeStallTh(void)
  ***********************************************************************************************************************/
 uint16_t StallCheck_GetStallTh(void)
 {
-    return stall_th_adc;
+    return current_stall_th;
 }
 
 /***********************************************************************************************************************
@@ -53,7 +92,7 @@ void Stall_Check(void)
         && (trq_cnt_valid == 1U)
         && (G_Timer1ms.Stall >= STALL_CHK_WAIT_TIME))
     {
-        if (trq_cnt_avg <= (unsigned int)stall_th_adc)
+        if (trq_cnt_avg <= (unsigned int)current_stall_th)
         {
             stall_count++;
 
