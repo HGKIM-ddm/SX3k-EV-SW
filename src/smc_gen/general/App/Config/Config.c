@@ -98,12 +98,7 @@ unsigned int AAFx_Motor_Fault = 0;
 unsigned int AAFx_Low_Volt = 0;
 unsigned int AAFx_Over_Volt = 0;
 
-unsigned int AAF1_TargetPosition = 0;
-unsigned int AAF2_TargetPosition = 0;
-unsigned int AAF3_TargetPosition = 0;
-unsigned int AAF1_TargetPosition_select = 0;
-unsigned int AAF2_TargetPosition_select = 0;
-unsigned int AAF3_TargetPosition_select = 0;
+uint8_t lin_target_position = UNKNOWN_POSITION;   /* 디버깅용 : 마지막으로 받은 목표 위치 (LIN 값 그대로) */
 
 unsigned int AAF_ProtectionMode_Rx = 0;
 volatile unsigned int AAF_ProtectionMode_Tx = 0;

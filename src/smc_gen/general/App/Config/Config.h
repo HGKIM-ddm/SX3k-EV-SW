@@ -91,12 +91,7 @@ extern unsigned int AAFx_Motor_Fault;
 extern unsigned int AAFx_Low_Volt;
 extern unsigned int AAFx_Over_Volt;
 
-extern unsigned int AAF1_TargetPosition;
-extern unsigned int AAF2_TargetPosition;
-extern unsigned int AAF3_TargetPosition;
-extern unsigned int AAF1_TargetPosition_select;
-extern unsigned int AAF2_TargetPosition_select;
-extern unsigned int AAF3_TargetPosition_select;
+extern uint8_t lin_target_position;
 
 extern unsigned int AAF_ProtectionMode_Rx;
 extern volatile unsigned int AAF_ProtectionMode_Tx;
