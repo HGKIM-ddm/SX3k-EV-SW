@@ -15,15 +15,14 @@
 static void FS_MotorOpenStart(unsigned int next_step)
 {
     Motor_Open();                                             /* dir OPEN */
-    Drv8889_On2();                                                 /* drv on */
-    motor_start = ON;
-    G_Timer1ms.Spi = 0U;
+    Motor_On();                                                 /* drv on */
+
+    G_Timer1ms.TrqCheck = 0U;
     aaf_action = OPEN;
     aaf_step = AAF_WAITING;
     motor_stall_flag = MOTOR_NORMAL;                          /* stall reset */
-    G_Timer1msFlag.StallTimeFlag = 0U;                                        /* stall reset */
-    G_Timer1ms.StallTime = 0U;                                   /* stall reset */
-    TRQ_COUNT = MOTOR_STALL_CHK_NORMAL_VALUE;         /* stall reset */
+    G_Timer1msFlag.StallFlag = 0U;                                        /* stall reset */
+    G_Timer1ms.Stall = 0U;                                   /* stall reset */
     G_Timer1ms.InitCheck = 0U;                                    /* step start */
     G_Timer1msFlag.InitCheckFlag = 1U;
     fail_safety_step = next_step;
@@ -41,14 +40,10 @@ static void FS_CheckStallStop(unsigned int next_step)
 {
     if ((motor_stall_flag == MOTOR_STALL) || (G_Timer1ms.InitCheck >= 8000U))
     {
-        Drv8889_Off2();
-        motor_start = OFF;
-        G_Timer1msFlag.StallTimeFlag = 0U;
-        G_Timer1ms.StallTime = 0U;                               /* stall reset */
+        Motor_Off();                             /* stall reset */
         aaf_action = FLAP_STOP;
         G_Timer1msFlag.InitCheckFlag = 0U;
         G_Timer1ms.InitCheck = 0U;
-        softstart_complete = OFF;
         fail_safety_step = next_step;
     }
 }
@@ -104,7 +99,7 @@ static void FS_CheckInitComplete(void)
         aaf_init_step = NORMAL_INITIALIZATION;
         fail_safety_step = 0U;
         fail_safety_flag = OFF;
-        AAFx_ErrorStatus = No_ErrorStatus;
+        AAFx_ErrorStatus = NO_ERROR_STATUS;
     }
 }
  
@@ -117,10 +112,10 @@ static void FS_CheckInitComplete(void)
  ***********************************************************************************************************************/
 static void FS_FinalErrorSet(void)
 {
-    AAF_Tx_Position = UNKOWN_POSITION;
-    AAFx_Position_Status = Unknown_Status;
+    AAF_Tx_Position = UNKNOWN_POSITION;
+    AAFx_Position_Status = UNKNOWN_STATUS;
     AAFx_InitStatus = ABNORMAL_FINISHED_INITIALIZATION;
-    motor_fault_chk = 1U;
+    /* FS 최종 실패 : Abnormal 만 송신 (Motor Fault 미송신, P05A3 모터 고장은 단선 조건만) */
 }
  
 /* =========================================================================================
@@ -218,7 +213,26 @@ static void FS_Cycle3(void)
 /* =========================================================================================
  * Main Fail Safety Mode Dispatcher
  * ========================================================================================= */
- 
+
+ /***********************************************************************************************************************
+ * Function Name: FailSafety_Abort
+ * Description  : 상위 모드(LimpHome/Protection 등) 선점 시 FS 초기화.
+ *                사양서 3.6: 상위 모드 해제 후 위치 초기화 수행 → 실패 시 5.2.8에 따라 FS 1차부터 진행
+ * Called By    : Service_NormalAbort
+ ***********************************************************************************************************************/
+void FailSafety_Abort(void)
+{
+    if (fail_safety_flag == ON)
+    {
+        reinit_request_flag = ON;
+    }
+    fail_safety_flag = OFF;
+    fail_safety_step = 0U;
+    G_Timer1msFlag.Timer3minuteFlag = 0U;
+    G_Timer1ms.Timer3minuteSec = 0U;
+    G_Timer1ms.Timer3minute = 0U;
+}
+
 /***********************************************************************************************************************
  * Function Name: FailSafety_Mode
  * Description  : Fail-Safety 모드의 진입점. 현재 단계(step)에 따라 1차/2차/최종 사이클 함수를 호출함.

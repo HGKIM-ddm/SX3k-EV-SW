@@ -51,8 +51,6 @@ static void Motor_ManageStartStatus(void)
     {
         G_Timer1msFlag.MotorDelayFlag = 0U;
         G_Timer1ms.MotorDelay = 0U;
-        G_Timer1usFlag.MotorFlag = 0U;
-        G_Timer1us.Motor = 0U;
         G_Timer1msFlag.MotorAccelerationFlag = 0U;
         G_Timer1ms.MotorAcceleration = 0U;
     }
@@ -72,13 +70,13 @@ static void Motor_ManageStartStatus(void)
 static void Motor_SoftStart(void)
 {
     // Development START
-    if ((AAF_Tx_Position != UNKOWN_POSITION) && (Diag_Mode == 0U)) 
+    if ((AAF_Tx_Position != UNKNOWN_POSITION) && (Diag_Mode == 0U)) 
     {
-        AAFx_Position_Status = FlapMoving_Status;
+        AAFx_Position_Status = FLAP_MOVING_STATUS;
     }
-    else if (AAF_Tx_Position == UNKOWN_POSITION)
+    else if (AAF_Tx_Position == UNKNOWN_POSITION)
     {
-        AAFx_Position_Status = Unknown_Status;
+        AAFx_Position_Status = UNKNOWN_STATUS;
     }
     else
     {
@@ -87,7 +85,7 @@ static void Motor_SoftStart(void)
     // Development END
 
     motor_wait_chk = ON;
-    G_Timer1msFlag.StallTimeFlag = ON;
+    G_Timer1msFlag.StallFlag = ON;
     G_Timer1msFlag.MotorAccelerationFlag = 1U;
     G_Timer1ms.MotorDelay = MOTOR_WAIT_TIME;
 }
@@ -215,29 +213,42 @@ void Motor_Close2(void)
 	}
 }
 
-/***********************************************************************************************************************
- * Function Name: Motor_On / Motor_Off / Motor_Wakeup / Motor_Sleep
- * Description  : dev(DRV8434A) logic commits call Motor_* ; DRV8889 wrappers for those names
- *                - motor_start is updated inside Motor_On / Motor_Off (same as dev)
- *                - dev's ADC_TrqCountReset / FaultCheck_OnMotorStart/Stop are DRV8434A only (not included)
- * Arguments    : void
- * Return Value : void
- ***********************************************************************************************************************/
 void Motor_On(void)
 {
-    Drv8889_On();
+    /* 모터 에러 / 회로 단락 확정 시 구동 금지 (다음 D/C 에서 해제) */
+    if ((AAFx_Motor_Fault == 1U) || (AAFx_Circuit_Short == AAF_CIRCUIT_SHORT))
+    {
+        return;
+    }
+
+    Drv8889_On();         /* DRVOFF Low : 출력 동작 (STL 비트 남아 있으면 Fault Clear 먼저) */
     motor_start = ON;
+    FaultCheck_OnMotorStart();
 }
 
 void Motor_Off(void)
 {
-    Drv8889_Off(); /* DRVOFF High + stall timer reset */
+    Drv8889_Off();        /* DRVOFF High : 출력 차단 */
+
     motor_start = OFF;
+    G_Timer1msFlag.StallFlag = 0U;
+    G_Timer1ms.Stall         = 0U;
+
+    FaultCheck_OnMotorStop();
 }
 
 void Motor_Wakeup(void)
 {
+    uint8_t was_asleep = ((PORT.P10 & _PORT_Pn2_OUTPUT_HIGH) == 0U) ? 1U : 0U;
+
     Drv8889_Wakeup();
+
+    /* Sleep 중에는 드라이버 로직이 꺼진다 : 깨어나면 레지스터를 다시 설정 */
+    if (was_asleep == 1U)
+    {
+        Drv8889_SpiInit();            /* 1ms 대기(tWAKE) 후 CTRL1~6 쓰기 */
+        StallCheck_ResetStallTh();    /* 다음 판정 때 CTRL6 다시 쓰기 */
+    }
 }
 
 void Motor_Sleep(void)

@@ -65,7 +65,7 @@ static void Operate_SetupAction(void) {
 	}
 	else if (lin_aaf_command == DIAG_MODE_AUTO) // lin init command chk
 	{
-		Drv8889_Wakeup();
+		Motor_Wakeup();
 
 		if (diag_mode_auto_action == ON)
 		{
@@ -111,7 +111,7 @@ static void Operate_SetupAction(void) {
  ***********************************************************************************************************************/
 static void Operate_Action(unsigned int action)
 {
-    Drv8889_Wakeup();
+    Motor_Wakeup();
     G_Timer1ms.DiagAutoMode = 0U;
     G_Timer1msFlag.DiagAutoModeFlag = OFF;
     diag_mode_auto_action = OFF;
@@ -158,8 +158,6 @@ static void Operate_SetupAutoAction(void)
  ***********************************************************************************************************************/
 static void Operate_Process(void)
 {
-    Operating_flag = 1U;
-    
     if ((aaf_action == OPEN) || (aaf_action == CLOSE) || 
         (aaf_action == OPEN_1ST) || (aaf_action == OPEN_2ND))
     {
@@ -240,12 +238,10 @@ static void Operate_NormalAction(unsigned int direction)
 	if (direction == OPEN) Motor_Open2();
     else Motor_Close2();
 
-    Drv8889_On();
-    motor_start = ON;
+    Motor_On();
     G_Timer1msFlag.External10sCheckFlag = ON; 
     G_Timer1msFlag.StallCheckFlag = ON;
-    G_Timer1ms.StallTime = 0U;
-    TRQ_COUNT = MOTOR_STALL_CHK_NORMAL_VALUE;
+    G_Timer1ms.Stall = 0U;
 
     if (direction == OPEN) flap_move = OPEN;
     else flap_move = CLOSE;
@@ -297,11 +293,9 @@ static void Operate_DiagAction(unsigned int direction, unsigned int is_auto)
     if (direction == OPEN) Motor_Open2();
     else Motor_Close2();
 
-    Drv8889_On();
-    motor_start = ON;
+    Motor_On();
     G_Timer1msFlag.StallCheckFlag = ON;
-    G_Timer1ms.StallTime = 0;
-    TRQ_COUNT = MOTOR_STALL_CHK_NORMAL_VALUE;
+    G_Timer1ms.Stall = 0;
     Diag_Mode = 1;
 
     if (direction == OPEN) flap_move = OPEN;
@@ -458,9 +452,8 @@ static void Operate_HandleStall(void)
 	// if(((motor_stall_flag == MOTOR_STALL) && (G_Timer1ms.StallCheck >= 100)) || (G_Timer1ms.InitCheck >= 4800))
 	if ((motor_stall_flag == MOTOR_STALL) && (G_Timer1ms.StallCheck >= 100U))
 	{
-		Drv8889_Off2();
-		motor_start = OFF;
-		softstart_complete = OFF;
+		Drv8889_StepStop();
+		Motor_Off();
 		antipinch_original_action = aaf_action;
 		
 		if (aaf_action == DIAG_MODE_OPEN)
@@ -506,9 +499,8 @@ static void Operate_CheckCondition(void)
 		antipinch_previous_action = OPEN;
 		antipinch_action_on = ON;
 
-		motor_start = OFF;
-		G_Timer1msFlag.StallTimeFlag = 0U;
-		G_Timer1ms.StallTime = 0U; // stall reset
+		G_Timer1msFlag.StallFlag = 0U;
+		G_Timer1ms.Stall = 0U; // stall reset
 
 		flap_move = FLAP_STOP;
 	}
@@ -517,9 +509,8 @@ static void Operate_CheckCondition(void)
 		antipinch_previous_action = CLOSE;
 		antipinch_action_on = ON;
 
-		motor_start = OFF;
-		G_Timer1msFlag.StallTimeFlag = 0U;
-		G_Timer1ms.StallTime = 0U; // stall reset
+		G_Timer1msFlag.StallFlag = 0U;
+		G_Timer1ms.Stall = 0U; // stall reset
 
 		flap_move = FLAP_STOP;
 	}
@@ -572,7 +563,7 @@ switch (aaf_init_step)
 	case NORMAL_INITIALIZATION:
 		aaf_step = FINISHED_OPERATE;
 		AAF_Tx_Position = OPEN;
-		AAFx_Position_Status = Open_Status;
+		AAFx_Position_Status = OPEN_STATUS;
 		AAFx_InitStatus = NORMAL_FINISHED_INITIALIZATION;
 
 		break;
@@ -590,22 +581,21 @@ switch (aaf_init_step)
  ***********************************************************************************************************************/
 static void Operate_Finish(void)
 {
-	Drv8889_Off2();							  // drv of
-	motor_start = OFF;					  // step stop
+	Motor_Off();							  // drv of// step stop
 	G_Timer1msFlag.External10sCheckFlag = OFF; // 10s chk timer off
 	G_Timer1ms.External10sCheck = 0U;
 
 	if (((AAF_Tx_Position == OPEN_1ST) || (AAF_Tx_Position == OPEN_2ND) ||(AAF_Tx_Position == OPEN)) && (Diag_Mode == 0U))
 	{
-		AAFx_Position_Status = Open_Status;
+		AAFx_Position_Status = OPEN_STATUS;
 	}
 	else if ((AAF_Tx_Position == CLOSE) && (Diag_Mode == 0U))
 	{
-		AAFx_Position_Status = Close_Status;
+		AAFx_Position_Status = CLOSE_STATUS;
 	}
 	else if ((AAF_Tx_Position == DIAG_MODE_OPEN) || (AAF_Tx_Position == DIAG_MODE_CLOSE) || (AAF_Tx_Position == DIAG_MODE_AUTO))
 	{
-		AAFx_Position_Status = Unknown_Status;
+		AAFx_Position_Status = UNKNOWN_STATUS;
 	}
 	else
 	{
@@ -614,13 +604,8 @@ static void Operate_Finish(void)
 
 	G_Timer1ms.StallCheck = 0U;		 // test
 	G_Timer1msFlag.StallCheckFlag = 0U; // test
-	softstart_complete = OFF;
 	G_Timer1msFlag.InitCheckFlag = 0U;						  // test
 	G_Timer1ms.InitCheck = 0U;							  // test
-	G_Timer1msFlag.StallTimeFlag = 0U;								  // stall reset
-	G_Timer1ms.StallTime = 0U;							  // stall reset
-	TRQ_COUNT = MOTOR_STALL_CHK_NORMAL_VALUE; // stall reset
-    Operating_flag = 0U;
 
 	if (aaf_action == DIAG_MODE_AUTO)
 	{
@@ -645,13 +630,41 @@ static void Operate_Finish(void)
 }
 
 /***********************************************************************************************************************
+ * Function Name: Operate_Abort
+ * Description  : 상위 모드 선점 시 Normal/Diag/Init 진행 상태 정리.
+ *                aaf_step은 상위 모드 해제 시 Re_Init()이 재설정
+ * Called By    : Service_NormalAbort
+ ***********************************************************************************************************************/
+void Operate_Abort(void)
+{
+    /* 위치초기화 진행 중(START / CHECK_TRAVELRANGE / TRAVEL_RANGE_ERROR)에 선점된 경우만 위치 미확정 처리.
+       aaf_step 은 Lin_BusCheck 가 IG OFF Initial value 보고 시 INITIALIZATION 으로 바꾸므로 판단에 사용하지 않음 */
+    if (aaf_init_step <= TRAVEL_RANGE_ERROR)
+    {
+        reinit_request_flag = ON;
+    }
+    aaf_action = FLAP_STOP;
+    aaf_action_complete_chk = FLAP_STOP;
+    flap_move = FLAP_STOP;
+    init_move_step = 0U;
+    G_Timer1msFlag.InitMoveFlag = 0U;
+    G_Timer1ms.InitMove = 0U;
+    G_Timer1msFlag.InitFailCheckFlag = 0U;
+    G_Timer1ms.InitFailCheck = 0U;
+    G_Timer1msFlag.External10sCheckFlag = OFF;
+    G_Timer1ms.External10sCheck = 0U;
+    G_Timer1msFlag.StallCheckFlag = 0U;
+    G_Timer1ms.StallCheck = 0U;
+}
+
+/***********************************************************************************************************************
  * Function Name: Operate_GetTargetPosition
  * Description  : 동작 지령에 대한 목표 step 위치를 반환한다.
  *                step_position_open / step_position_close 에서 파생되는 값이므로
  *                전역 변수로 보관하지 않고 사용 시점마다 계산한다.
  *                (보관하면 위치 학습을 건너뛰는 경로 - FDL 복원 - 에서 갱신이 누락됨)
  * Called By    : Operate_NormalProcess, Operate_CheckRange,
- *                LinSleep_CheckCompletion, Antipinch_PrevOpen/PrevClose
+ *                Sleep_CheckCompletion, Antipinch_PrevOpen/PrevClose
  ***********************************************************************************************************************/
 unsigned int Operate_GetTargetPosition(unsigned int action)
 {
@@ -748,40 +761,20 @@ void Operating_Mode(void)
 
 void Torque_TestMode(void)
 {
-	torque_test_position = AAF1_TargetPosition;
-	
-	// if ((AAFx_Index == AAF_1) && (ReqRespAAFID == AAF_1))
-	// {
-	// 	torque_test_position = AAF1_TargetPosition;
-	// }
-	// else if ((AAFx_Index == AAF_2) && (ReqRespAAFID == AAF_2))
-	// {
-	// 	torque_test_position = AAF2_TargetPosition;
-	// }
-	// else if ((AAFx_Index == AAF_3) && (ReqRespAAFID == AAF_3))
-	// {
-	// 	torque_test_position = AAF3_TargetPosition;
-	// }
-	// else
-	// {
-	// 	torque_test_position = WAITING;
-	// }
-	
     switch (torque_test_position)
     {
     case OPEN:        /* 0x03 - 스토퍼 무시하고 OPEN 방향 계속 밀기 */
         Motor_Open();
-        Drv8889_On();
-        motor_start = ON;
+        Motor_On();
+
         break;
     case CLOSE:       /* 0x00 - 스토퍼 무시하고 CLOSE 방향 계속 밀기 */
         Motor_Close();
-        Drv8889_On();
-        motor_start = ON;
+        Motor_On();
+
         break;
-    case UNKOWN_POSITION:  /* 0x07 - STOP */
-        Drv8889_Off2();
-        motor_start = OFF;
+    case UNKNOWN_POSITION:  /* 0x07 - STOP */
+        Motor_Off();
         break;
     default:
         break;

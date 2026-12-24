@@ -21,6 +21,12 @@
 
 #define MOTOR_STALL_BIT  0x0400U
 
+/* SPI 응답 상태 비트 (rx_16bit_spi[9] 상위 바이트) */
+#define DRV8889_STATUS_OCP      0x0800U   /* 과전류 : 회로 단락           */
+#define DRV8889_STATUS_OL       0x0100U   /* 개방 부하 : 모터 에러        */
+#define DRV8889_STATUS_FAULT    (DRV8889_STATUS_OCP | DRV8889_STATUS_OL)
+/* TF 비트는 고장으로 쓰지 않는다 : 저온 경고(칩 온도 약 -10도 이하)에도 1 이 된다 */
+
 /* ====================================================================
  * CTRL1 (0x03) : TRQ_DAC[7:4] | RSVD[3:2] | SLEW_RATE[1:0]
  *   현재값 0x40 = TRQ_DAC_75 | SLEW_RATE_10V
@@ -216,6 +222,7 @@ void Drv8889_ScsInactive(void);
 
 void Drv8889_StepHigh(void); 
 void Drv8889_StepLow(void); 
+void Drv8889_StepStop(void);
 
 void Drv8889_DirCW(void);  
 void Drv8889_DirCCW(void);  
@@ -224,6 +231,7 @@ void Drv8889_SpiInit(void);
 void Drv8889_FaultClear(void);
 void Drv8889_IsFault(void);
 uint8_t Drv8889_IsStallBitSet(void);
+uint16_t Drv8889_GetFaultStatus(void);
 
 void Drv8889_WriteCtrl1(Drv_TrqDac_t trq, Drv_SlewRate_t slew);
 void Drv8889_WriteCtrl6(uint8_t stall_th);

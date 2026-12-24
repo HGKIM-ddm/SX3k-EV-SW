@@ -1,6 +1,10 @@
 #include "Init_Move.h"
 #include "Service.h"
 
+#ifdef STEP_CHECK_TEST
+static uint8_t step_check_test_timeout = 0U;   /* 1 = 이번 초기화에 8초 타임아웃 종료 있음 */
+#endif
+
 /***********************************************************************************************************************
  * Function Name: Init_StartMotor
  * Description  : Start the motor drive, initialize the relevant variables and move on to the next step
@@ -15,16 +19,15 @@ static void Init_StartMotor(uint8_t next_step, uint8_t dir, uint8_t is_case0)
     if (dir == OPEN) Motor_Open2();
     else             Motor_Close2();
 
-    Drv8889_On();
-    motor_start = ON;
+    Motor_Wakeup();
+    Motor_On();
     
     // (Case 0, 6, 9)
     motor_stall_flag = MOTOR_NORMAL;
-    G_Timer1ms.StallTime = 0U;
-    TRQ_COUNT = MOTOR_STALL_CHK_NORMAL_VALUE;
-    G_Timer1ms.Spi = 0U;
-    AAF_Tx_Position = UNKOWN_POSITION;
-    AAFx_Position_Status = Unknown_Status;
+    G_Timer1ms.Stall = 0U;
+    G_Timer1ms.TrqCheck = 0U;
+    AAF_Tx_Position = UNKNOWN_POSITION;
+    AAFx_Position_Status = UNKNOWN_STATUS;
     antipinch_previous_action = INITIALIZATION;
     G_Timer1ms.InitCheck = 0U;
     G_Timer1msFlag.InitCheckFlag = 1U; 
@@ -35,6 +38,10 @@ static void Init_StartMotor(uint8_t next_step, uint8_t dir, uint8_t is_case0)
         G_Timer1msFlag.External10sCheckFlag = OFF;
         G_Timer1ms.External10sCheck = 0U;
         step_position = REFERENCE_POSITION;
+
+        #ifdef STEP_CHECK_TEST
+        step_check_test_timeout = 0U;
+        #endif
     }
 
     init_move_step = next_step;
@@ -52,8 +59,14 @@ static void Init_StallCheck(uint8_t next_step, uint8_t retry_step, uint8_t dir)
 {
     if ((motor_stall_flag == MOTOR_STALL) || (G_Timer1ms.InitCheck >= 8000U))
     {
-        Drv8889_Off();
-        motor_start = OFF;
+        Motor_Off();
+
+        #ifdef STEP_CHECK_TEST
+        if (motor_stall_flag != MOTOR_STALL)
+        {
+            step_check_test_timeout = 1U;
+        }
+        #endif
         
         if (dir == CLOSE) 
         {
@@ -66,9 +79,6 @@ static void Init_StallCheck(uint8_t next_step, uint8_t retry_step, uint8_t dir)
 
         }
 
-        G_Timer1msFlag.StallTimeFlag = 0U;
-        G_Timer1ms.StallTime = 0U;
-        softstart_complete = OFF;
         G_Timer1msFlag.InitFailCheckFlag = 0U;
         G_Timer1ms.InitFailCheck = 0U;
 
@@ -114,15 +124,12 @@ static void Init_MoveLimitPosition(void)
 	if (step_position <= step_position_open + limit_step_position)
 	{
 		Motor_Close2();						 // dir CLOSE
-		Drv8889_On();							 // drv on
-		motor_start = ON;					 // step start
-		//G_Timer1msFlag.External10sCheckFlag = ON; // 10s chk timer on
+		Motor_On();							 // drv on
 
 		motor_stall_flag = MOTOR_NORMAL; // stall reset
-		// G_Timer1msFlag.StallTimeFlag = 0;			 stall reset
-		G_Timer1ms.StallTime = 0U;							  // stall reset
-		TRQ_COUNT = MOTOR_STALL_CHK_NORMAL_VALUE; // stall reset
-		G_Timer1ms.Spi = 0U;
+		// G_Timer1msFlag.StallFlag = 0;			 stall reset
+		G_Timer1ms.Stall = 0U;							  // stall reset
+		G_Timer1ms.TrqCheck = 0U;
 
 		init_move_step = 14U;
 	}
@@ -151,25 +158,22 @@ static void Init_CheckLimitArrival(void)
     // stall or obd
     if (is_stall_error)
     {
-        Drv8889_Off();
-        motor_start = OFF;
-        softstart_complete = OFF;
+        Motor_Off();
         G_Timer1msFlag.InitFailCheckFlag = 0U;
         G_Timer1ms.InitFailCheck = 0U;
         
         if (fail_safety_step == 0U) { fail_safety_flag = ON; }
         if (fail_safety_step == 4U) { fail_safety_step = 5U; }
         else if (fail_safety_step == 9U) { fail_safety_step = 10U; }
+
+        /* 실패 확정 후 재호출 방지 (FS Open 구동이 매 루프 Motor_Off 되는 문제) : FS 의 Re_Init 에서 START 로 복귀 */
+        aaf_init_step = TRAVEL_RANGE_ERROR;
     }
     else if (step_position >= step_position_open + limit_step_position)
     {
-        Drv8889_Off();
-        motor_start = OFF;
-        G_Timer1msFlag.StallTimeFlag = 0U;
-        G_Timer1ms.StallTime = 0U; 
+        Motor_Off();
         G_Timer1msFlag.External10sCheckFlag = OFF;
         G_Timer1ms.External10sCheck = 0U;
-        softstart_complete = OFF;
         G_Timer1msFlag.InitFailCheckFlag = 0U;
         G_Timer1ms.InitFailCheck = 0U;
 
@@ -186,6 +190,47 @@ static void Init_CheckLimitArrival(void)
         }
     }
 }
+
+#ifdef STEP_CHECK_TEST
+/***********************************************************************************************************************
+ * Function Name: Init_StepCheckTest
+ * Description  : 위치초기화 close - open 스텝 범위 집계 (타임아웃 종료 회차는 통계 제외)
+ * Called By    : Init_move (Case 12)
+ ***********************************************************************************************************************/
+static void Init_StepCheckTest(void)
+{
+    step_check_test_range = step_position_close - step_position_open;
+
+    if (step_check_test_timeout == 1U)
+    {
+        step_check_test_timeout_count++;
+        step_check_test_timeout = 0U;
+        return;
+    }
+
+    if (step_check_test_count == 0U)
+    {
+        step_check_test_range_min = step_check_test_range;
+        step_check_test_range_max = step_check_test_range;
+    }
+    else if (step_check_test_range < step_check_test_range_min)
+    {
+        step_check_test_range_min = step_check_test_range;
+    }
+    else if (step_check_test_range > step_check_test_range_max)
+    {
+        step_check_test_range_max = step_check_test_range;
+    }
+    else
+    {
+        /* 범위 내 */
+    }
+
+    step_check_test_count++;
+    step_check_test_range_sum += step_check_test_range;
+    step_check_test_range_average = (unsigned int)(step_check_test_range_sum / step_check_test_count);
+}
+#endif
 
 /***********************************************************************************************************************
  * Function Name: InitMove_Cycle1
@@ -242,6 +287,9 @@ static void InitMove_Cycle2(void)
         Init_Delay(12U);
         break;
     case 12:
+        #ifdef STEP_CHECK_TEST
+        Init_StepCheckTest();
+        #endif
         limit_step_position = (step_position_close - step_position_open) * AAF_ERROR_ANGLE / AAF_FULL_ANGLE;
 		init_move_step = 13U;
         break;
@@ -255,12 +303,10 @@ static void InitMove_Cycle2(void)
         G_Timer1msFlag.InitMoveFlag = 1U;
         if (G_Timer1ms.InitMove >= 500U)
         {
-			wake_up_motor_range_init_chk = COMPLETE;
 			G_Timer1msFlag.InitMoveFlag = 0U;
 			G_Timer1ms.InitMove = 0U;
-			evrdy_on_flag = ON;
-			motor_Short_chk_count = 0U;
-			motor_Open_chk_count = 0U;
+			position_init_complete = ON;
+			Error_ResetFaultCount();
 			init_move_step = 19U;
         }
         break;

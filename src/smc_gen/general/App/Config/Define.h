@@ -13,13 +13,16 @@
 #define MINUTE_3 180U 
 
 //For Torque Test
-// #define ENABLE_TORQUE_TEST
+// #define ENABLE_AAF_UI
+
+//For Step Range Test (위치초기화 스텝 범위 측정)
+// #define STEP_CHECK_TEST
 
 //For Bootloader
 #define UDS
 
 //For Torque Lin Communication
-//#define ENABLE_TORQUE_LIN_COMMUNICATION
+// #define ENABLE_TORQUE_LIN_COMMUNICATION
 
 //Current CodeName
 #define VEHICLE_CODENAME SX3K_EV_AAF1
@@ -48,7 +51,7 @@
 
 /* 릴리즈 날짜 : 상위 니블 연도 끝자리 / 하위 니블 월 */
 #define REL_YEAR      6        // 2026
-#define REL_MONTH     11        // 11월
+#define REL_MONTH     12        // 12월
 #define RELEASE_DATE  ((uint8_t)(((REL_YEAR) << 4U) | (REL_MONTH)))
 
 /* 매크로 -> 문자열 */
@@ -87,7 +90,6 @@
 #define CONFIG_AAF_INDEX AAF_1
 #define CONFIG_AAF_TOTAL AAFx1
 #define CONFIG_SENSOR_TOTAL SENSOR_NO
-#define LDC_OFF_IGNORE_TIME 300U
 
 #else
 // error
@@ -109,19 +111,13 @@
 #elif (CONFIG_AAF_ANGLE == 110)
     #define AAF_FULL_ANGLE              110U
     #define STEP_POSITION_MINIMUM_RANGE 18000U 
-    #define STEP_POSITION_MAXIMUM_RANGE 23000U    
+    #define DEFAULT_STEP_POSITION       21500U /* 기준 스텝 (±16.3%) */
+    #define STEP_POSITION_MAXIMUM_RANGE 25000U    
 #endif
 
 /* ====================================================================
  * LIN Communication (EV)
  * ==================================================================== */
-#define LIN_ID_AAFCTRL_RX     0x27U
-#define LIN_ID_AAF1_RESP_TX   0x28U
-#define LIN_ID_AAF2_RESP_TX   0x29U
-#define LIN_ID_AAF3_RESP_TX   0x2AU
-#define LIN_CONTROL_LEN       8U
-#define LIN_RESPONSE_LEN      8U
-
 #define AAF_1ST_OPEN_ANGLE 60U //@@ 기존 83 에서 변경 예정 25% -> 75% 전체 110
 #define AAF_2ST_OPEN_ANGLE 30U // @@ 기존 55에서 변경 예정 50% -> 50% 전체 110
 
@@ -158,14 +154,42 @@
     #define FALSE 0
 #endif
 #define WAITING 2U
-#define UNKNOWN 0U
-#define STOP 0U
-#define INIT 3U
 #define WAIT 0U
 #define COMPLETE 1U
 #define NO_ERROR 0U
 #define ERROR 1U
-#define Initial_Value 0U
+
+/***********************************************************************************************************************
+ * 3. Motor Defines 
+***********************************************************************************************************************/
+#define TRQ_BUF_SIZE 4U
+#define TRQ_SAMPLE_PERIOD 2U
+
+/* DRV8889 CTRL6 STALL_TH (STALL_TH 기본값은 Drv8889.h) */
+#define INIT_STALL_TH 30U              /* 위치 초기화 / Sleep 최종 구동 / FS / LIMP / 안티핀치 */
+#define STALL_TH_NORMAL_VOLTAGE 15U    /* 일반 구동 */
+
+#define STEP_TIME_1250RPM 28U          /* Spi_Check : 구동 중 SPI 읽기 시점 */
+
+#define STALL_CNT_DEFAULT 30000U
+#define STALL_CHK_WAIT_TIME 250U // 250
+
+#define MOTOR_NORMAL 0U
+#define MOTOR_STALL 1U
+
+#define FAULT_SHORT_OPEN_BOUNDARY (20U)   /* ms. 단락(tOCP 2us) / 단선(tOL 65ms) 경계 */
+#define FAULT_DEBOUNCE_COUNT       (2U)   /* 1ms x 2 연속 Low 이어야 에지 확정       */
+#define FAULT_CLEAR_DELAY          (200U)  /* ms. 검출 후 드라이버 Fault 해제 펄스까지      */
+#define FAULT_RETRY_JUDGE_TIME     (1000U) /* ms. 회로 단락 검출 후 재판정까지             */
+#define OPEN_RETRY_JUDGE_TIME      (800U)  /* ms. 모터 에러 검출 후 재판정까지 (OL 검출이 최대 200ms 라 10초 안에 10회가 되도록) */
+#define FAULT_COOLING_RECHECK_TIME (100U)  /* ms. 정지 중 nFAULT Low(과열) 재확인 주기     */
+#define FAULT_WINDOW_TIME          (10000U)/* ms. 회로 단락 / 모터 에러 10초 동안 10회 판정 */
+#define FAULT_CONFIRM_COUNT        (10U)   /* 회로 단락 / 모터 에러 확정 횟수               */
+#define CIRCUIT_OPEN_CONFIRM_COUNT (10U)   /* 회로 단선 확정 Flash 접근 실패 횟수 (D/C 누적) */
+
+//For Torque Count Test
+#define TRQ_COUNT_BUF_SIZE   (3000U)
+
 
 /***********************************************************************************************************************
  * 3. Position & Movement Defines
@@ -177,12 +201,12 @@
 #define DIAG_MODE_OPEN 4U
 #define DIAG_MODE_CLOSE 5U
 #define DIAG_MODE_AUTO 6U
-#define UNKOWN_POSITION 7U
+#define UNKNOWN_POSITION 7U
 
-#define Unknown_Status 0U
-#define Open_Status 1U
-#define Close_Status 2U
-#define FlapMoving_Status 3U
+#define UNKNOWN_STATUS 0U
+#define OPEN_STATUS 1U
+#define CLOSE_STATUS 2U
+#define FLAP_MOVING_STATUS 3U
 
 #define FLAP_START 0U
 #define FLAP_MOVING 1U
@@ -194,13 +218,9 @@
 #define NORMAL_INITIALIZATION 3U
 #define WAIT_INITIALIZATION 4U
 
-#define START_INITIALIZATION_CLOSE 3U
-#define START_INITIALIZATION_OPEN 0U
-
 #define DURING_INITIALIZATION 0U
 #define NORMAL_FINISHED_INITIALIZATION 1U
 #define ABNORMAL_FINISHED_INITIALIZATION 2U
-#define INVALID_STATUS_OF_INITIALIZATION 3U
 
 #define INITIALIZATION 1U
 #define ANTIWAIT 2U
@@ -208,27 +228,19 @@
 /***********************************************************************************************************************
  * 4. Step, RPM & Timing Defines
 ***********************************************************************************************************************/
-// RPM = 60 / (t * 2 * (360 / step angle))
-// t*10000 == 10us 5us
-// PPS = RPM * (360 / step angle) / 60
-// PPS = RPM * (360 / step angle) / 60 >> RPM = PPS * (ANGLE / 360) * 60
-// #define STEP_TIME_1125RPM 28U // 450PPS
-#define STEP_TIME_1250RPM 28U // 500PPS(4000) = 25, 450PPS(3600) = 27~28
-#define STEP_TIME_1000RPM 28U
 
-#define REFERENCE_POSITION 30000U // 30000
-#define LIMIT_POSITION 1800U
-#define TOLERANCE 100U
+#ifdef ENABLE_AAF_UI
+#define REFERENCE_POSITION 80000U       /* 단품: 스토퍼 없음, 8초 타임아웃 시 언더플로 방지 */
+#else
+#define REFERENCE_POSITION 30000U
+#endif
 #define ERROR_RANGE 5U
 
-// init action
-#define INIT_ACTION_POSITION 1450U
-
-
-
-// #define POSITION_MAXIMUM_RANGE 55000U
-// #define LIMITSTEP_MAXIMUM_RANGE 1700U
+#ifdef ENABLE_AAF_UI
+#define POSITION_MAXIMUM_RANGE 110000U  /* REFERENCE_POSITION + 행정 + limit + 여유 */
+#else
 #define POSITION_MAXIMUM_RANGE 70000U
+#endif
 #define LIMITSTEP_MAXIMUM_RANGE 3000U
 
 #define MOTOR_WAIT_TIME 50U // 30default
@@ -238,104 +250,16 @@
 /***********************************************************************************************************************
  * 5. ADC & Voltage Thresholds Defines
 ***********************************************************************************************************************/
-
-// ADC chk MAX 4096
-/*
- V    adc_data
-
-0.8	652
-0.9	732
-1.0	813
-1.1	895
-1.2	975
-1.3	1058
-1.4	1139
-1.5	1224
-1.6	1304
-1.7	1386
-1.8	1467
-1.9	1548
-2.0	1627
-2.1	1711
-2.2	1793
-2.3	1874
-2.4	1955
-2.5	2036
-2.6	2119
-2.7	2203
-2.8	2283
-2.9	2366
-3.0	2447
-3.1	2527
-3.2	2610
-3.3	2694
-3.4	2777
-3.5	2858
-3.6	2939
-3.7	3020
-3.8	3101
-3.9	3183
-4.0	3267
-4.1	3349
-4.2	3431
-4.3	3513
-4.4	3593
-4.5	3674
-4.6	3758
-4.7	3841
-4.8	3923
-4.9	4003
-
-*/
-// AAF V1.2 260123 ADC CHECK PCB VER
-//ADC_UNDER_VOLTAGE
-// #define ADC_UNDER_VOLTAGE_7V 1262U 
-// #define ADC_UNDER_VOLTAGE_8_5V 1566U
-// #define ADC_UNDER_VOLTAGE_9V 1667U
-
-// //ADC_OVER_VOLTAGE
-// #define ADC_VOLTAGE_15V 2887U
-// #define ADC_OVER_VOLTAGE_16V 3070U
-// #define ADC_OVER_VOLTAGE_16_5V 3170U
-// #define ADC_OVER_VOLTAGE_18V 3480U
-
-// //ADC_VOLTAGE
-// #define ADC_VOLTAGE_10V 1850U	// slew change
-// #define ADC_VOLTAGE_10_5V 1950U // slew change
-// #define ADC_VOLTAGE_15V 2887U   // slew change
-// #define ADC_VOLTAGE_14V 2681U
-
-// HW 1.2 ADC 최신
-#define ADC_UNDER_VOLTAGE_7V 618U	 
-#define ADC_UNDER_VOLTAGE_8_5V 764U	 //714
-#define ADC_UNDER_VOLTAGE_9V 814U
+#define ADC_LOW_VOLTAGE_7V 618U	 
+#define ADC_LOW_VOLTAGE_8_5V 764U	 //714
+#define ADC_LOW_VOLTAGE_9V 814U
 #define ADC_VOLTAGE_10V 914U   
 #define ADC_VOLTAGE_10_5V 964U 
 #define ADC_VOLTAGE_14V 1313U	
 #define ADC_VOLTAGE_15V 1412U
-#define ADC_OVER_VOLTAGE_16V 1512U	 
-#define ADC_OVER_VOLTAGE_16_5V 1561U //1611
-#define ADC_OVER_VOLTAGE_18V 1710U	 
-
-
-
-
-
-
-// #define ADC_VOLTAGE_9_5V 1769U
-// #define ADC_VOLTAGE_11V 2069U
-// #define ADC_VOLTAGE_11_5V 2171U
-// #define ADC_VOLTAGE_12V 2273U
-// #define ADC_VOLTAGE_13_5V 2587U
-// #define ADC_VOLTAGE_13_7V 2627U
-// #define ADC_VOLTAGE_13_8V 2641U
-// #define ADC_VOLTAGE_14V 2681U
-// #define ADC_VOLTAGE_14_4V 2761U
-// #define ADC_VOLTAGE_14_5V 2781U
-// #define ADC_VOLTAGE_14_6V 2801U
-// #define ADC_VOLTAGE_14_7V 2821U
-// #define ADC_VOLTAGE_14_8V 2847U
-// #define ADC_VOLTAGE_15V 2887U
+#define ADC_HIGH_VOLTAGE_16V 1512U	 
+#define ADC_HIGH_VOLTAGE_16_5V 1561U //1611
+#define ADC_HIGH_VOLTAGE_18V 1710U	 
 
 #define LOW_VOLTAGE 1U
 #define NORMAL_VOLTAGE 2U
@@ -345,28 +269,15 @@
  * 6. Stall Check & Motor Faults
 ***********************************************************************************************************************/
 
-#define MOTOR_STALL_CHK_NORMAL_VALUE 160U
-#define MOTOR_CW_STALL_CHK_HIGH_VALUE 255U  // 180
-#define MOTOR_CCW_STALL_CHK_HIGH_VALUE 255U // 180
 
-#define INIT_STALL_TH 30U
-#define STALL_TH_LOW_VOLTAGE 15U  
-#define STALL_TH_NORMAL_VOLTAGE 15U  
-#define STALL_TH_HIGH_VOLTAGE 15U  
-
-#define STALL_CNT_DEFAULT 30000U
-#define STALL_CHK_WAIT_TIME 250U // 250
-
-#define MOTOR_NORMAL 0U
-#define MOTOR_STALL 1U
-#define MOTOR_FAULT 0x100U
 
 /***********************************************************************************************************************
  * 7. AAF Specifics
 ***********************************************************************************************************************/
 #define AAF_ERROR_ANGLE 5U // V
 #define SLEEP_BACKOFF_DIVIDER 2U
-#define SLEEP_GUARD_TIME 30000U //30s   
+#define SLEEP_GUARD_TIME 30000U 
+#define LIMP_HOME_ENTRY_COUNT   80U
 
 #define AAF_WAITING 0U
 #define AAF_OPERATE 1U
@@ -392,17 +303,20 @@
 #define AAF_CIRCUIT_SHORT 1U
 #define UNDER_VOLTAGE 1U
 #define OVER_VOLTAGE 1U
-#define OVER_CURRENT 0x800U
 #define HIGH_TEMPERATURE 0x200U
 
-#define NOT_OPEN_BY_EXTERNAL_FACTORS 1U
-#define NOT_CLOSE_BY_EXTERNAL_FACTORS 2U
+/* DTC_Status 비트 (Flash 저장값이므로 값 변경 금지) */
+#define DTC_BIT_CIRCUIT_SHORT   0x04U
+#define DTC_BIT_MOTOR_FAULT     0x10U
+#define DTC_BIT_LOW_VOLTAGE     0x20U
+#define DTC_BIT_HIGH_VOLTAGE    0x40U
+
 #define OPEN_CIRCUIT 1U
 #define SHORT_CIRCUIT_BATTERY 1U
 #define SHORT_CIRCUIT_GROUND 1U
-#define No_ErrorStatus 0U
-#define Open_ErrorStatus 1U
-#define Close_ErrorStatus 2U
+#define NO_ERROR_STATUS 0U
+#define OPEN_ERROR_STATUS 1U
+#define CLOSE_ERROR_STATUS 2U
 
 // --- Sensors & Types ---
 #define SENSOR_NO 0U
@@ -414,15 +328,19 @@
 #define RH_TYPE 0U
 #define LH_TYPE 1U
 
-#define NORMAL_MODE 0U
+/* 종료 상태 (shutdown_state). Flash 저장값이므로 값 변경 금지 */
+#define SHUTDOWN_STATE_ERROR  0U   /* 미종료 : 지금 전원이 끊기면 비정상 종료 */
+#define SHUTDOWN_STATE_NORMAL 1U   /* MCU_Sleep 까지 정상 종료 */
 
-#define Shutdown_Check 0U
-#define Normal_Shutdown 1U
+/* 위치 정보 점검 단계 (step_check_state) */
+#define STEP_CHECK_WAIT               0U   /* 이번 전원 사이클 Flash 미로드 */
+#define STEP_CHECK_DONE               1U   /* Flash 로드 + Step_Check 완료 */
+#define STEP_CHECK_SAVED              2U   /* 이번 사이클 위치 초기화 정상 완료 후 Flash 저장 */
 
-#define Memory_Range_Init 0U
-#define Memory_Range_Break 15U
+#define MEMORY_RANGE_INIT 0U
+#define MEMORY_RANGE_BREAK 15U
 
-#define ADC_Detect_Time 3000U
+#define VOLT_CHECKING_OPEN_TIME 3000U   /* ms. 저/고전압 Open 판정 시간 (사양 : 각 threshold 판단은 3초 내) */
 
 /***********************************************************************************************************************
  * 9. High Speed Mode (EV)

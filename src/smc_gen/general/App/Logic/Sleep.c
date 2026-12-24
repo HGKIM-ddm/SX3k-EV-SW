@@ -3,72 +3,63 @@
 
 static uint8_t Sleep_Stall = OFF;
 
-/***********************************************************************************************************************
- * Function Name: LinSleep_StopMotorAndReset
- * Description  : 모터 구동 정지 및 제어 변수 리셋 (Case 0, 4 공통)
- * Called By    : LinSleep_Reset, LinSleep_CheckCompletion
- ***********************************************************************************************************************/
-static void LinSleep_StopMotorAndReset(void)
+static uint8_t Sleep_AbortOnFault(void)
 {
-    Drv8889_Off2();
-    motor_start = OFF;
-    G_Timer1msFlag.StallTimeFlag = 0U;
-    G_Timer1ms.StallTime = 0U;
-    softstart_complete = OFF;
+    /* 초기화 최종 실패(Abnormal) : Sleep 최종 구동 없이 위치 미확정 저장 -> 다음 시동 재초기화
+       정상 종료 대기 중(normal_shutdown_wait)이면 InitStatus 가 덮여 있으므로 보관값으로 판단 */
+    uint8_t abnormal = ((AAFx_InitStatus == ABNORMAL_FINISHED_INITIALIZATION) ||
+                        ((normal_shutdown_wait == ON) && (AAFx_InitStatus_Temporary == ABNORMAL_FINISHED_INITIALIZATION))) ? 1U : 0U;
 
-}
-
-static uint8_t LinSleep_AbortOnFault(void)
-{
     if ((AAFx_Motor_Fault   == 0U)       &&
+        (abnormal           == 0U)       &&
         (AAFx_Circuit_Short == NO_ERROR) &&
         (AAFx_Circuit_Open  == NO_ERROR))
     {
         return 0U;
     }
 
-    LinSleep_StopMotorAndReset();
+    Motor_Off();
 
     aaf_step      = AAF_INITIALIZATION;
     aaf_init_step = WAIT_INITIALIZATION;
 
-    AAF_Tx_Position      = UNKOWN_POSITION;
-    AAFx_Position_Status = Unknown_Status;
+    AAF_Tx_Position      = UNKNOWN_POSITION;
+    AAFx_Position_Status = UNKNOWN_STATUS;
     AAFx_InitStatus      = DURING_INITIALIZATION;
 
     motor_stall_flag = MOTOR_NORMAL;
 
-    lin_sleep_step = 8U;   
+    sleep_step = 8U;   
     return 1U;
 }
 
 /***********************************************************************************************************************
- * Function Name: LinSleep_Reset
+ * Function Name: Sleep_Reset
  * Description  : Lin Sleep 모드 초기 진입 시 변수 초기화 수행 (Case 0)
- * Called By    : LinSleep_Cycle1
+ * Called By    : Sleep_Ready
  * Arguments    : void
  * Return Value : void
  ***********************************************************************************************************************/
-static void LinSleep_Reset(void)
+static void Sleep_Reset(void)
 {
-    LinSleep_StopMotorAndReset();
+    Motor_Off();
 
     G_Timer1msFlag.InitFailCheckFlag = 0U;
     G_Timer1ms.InitFailCheck = 0U;
 
     Sleep_Stall = OFF;
 
-    lin_sleep_step = 1U;
+    sleep_step = 1U;
 }
 
 /***********************************************************************************************************************
- * Function Name: LinSleep_Delay
+ * Function Name: Sleep_Delay
  * Description  : 50ms 동안 대기 후 다음 단계로 이동 (Case 1)
- * Called By    : LinSleep_Cycle1
+ * Called By    : Sleep_Ready
  * Arguments    : void
  * Return Value : void
  ***********************************************************************************************************************/
-static void LinSleep_Delay(void)
+static void Sleep_Delay(void)
 {
     G_Timer1msFlag.LinSleepModeFlag = 1U;
 
@@ -76,35 +67,36 @@ static void LinSleep_Delay(void)
     {
         G_Timer1msFlag.LinSleepModeFlag = 0U;
         G_Timer1ms.LinSleepMode = 0U;
-        lin_sleep_step = 2U;
+        sleep_step = 2U;
     }
 }
 
 /***********************************************************************************************************************
- * Function Name: LinSleep_ParsingCommand
+ * Function Name: Sleep_ParsingCommand
  * Description  : LIN Sleep 진입 전 마지막 수신 명령을 해석하여 Sleep 전 최종 구동 방향을 결정함
  *                - AAF_LINOut == 0 : 정상 종료 조건, 마지막 마스터 명령을 수행한 후 Sleep 진입
  *                - AAF_LINOut == 1 : 비정상 종료/LIN 단선 조건, OPEN 방향으로 이동 후 Sleep 진입 (case 2)
- * Called By    : LinSleep_Cycle1
+ * Called By    : Sleep_Ready
  * Arguments    : void
  * Return Value : void
  ***********************************************************************************************************************/
-static void LinSleep_ParsingCommand(void)
+static void Sleep_ParsingCommand(void)
 {
-    if (AAF_LINOut == 0x00U)
+    if (AAF_LINOut == OFF)
     {
-        if (IGN_Chk == 0U)
+        if (LdcCheck_GetState() == LDC_OFF)
         {
-            lin_sleep_step = 8U;
+            sleep_step = 8U;
         }
         else if ((lin_aaf_command == OPEN) ||
                  (lin_aaf_command == OPEN_1ST) ||
                  (lin_aaf_command == OPEN_2ND) ||
                  (lin_aaf_command == CLOSE))
         {
-            Drv8889_Wakeup();
+            Motor_Wakeup();
 
-            if (fail_safety_flag == ON)
+            /* FS 중(선점 시 FailSafety_Abort 가 flag 를 먼저 지움) 또는 위치 미확정 : 최종 명령 대신 OPEN (사양 5.2.8) */
+            if ((fail_safety_flag == ON) || (reinit_request_flag == ON))
             {
                 aaf_action = OPEN;
             }
@@ -113,103 +105,110 @@ static void LinSleep_ParsingCommand(void)
                 aaf_action = lin_aaf_command;
             }
 
-            lin_sleep_step = 3U;
+            sleep_step = 3U;
         }
         else
         {
-            lin_sleep_step = 8U;
+            sleep_step = 8U;
         }
     }
-    else if (AAF_LINOut == 0x01U)
+    else if (AAF_LINOut == ON)
     {
-        Drv8889_Wakeup();
+        Motor_Wakeup();
 
         aaf_action = OPEN;
-        lin_sleep_step = 3U;
+        sleep_step = 3U;
     }
     else
     {
-        lin_sleep_step = 8U;
+        sleep_step = 8U;
     }
 }
 
 
 /***********************************************************************************************************************
- * Function Name: LinSleep_StartMotor
+ * Function Name: Sleep_StartMotor
  * Description  : 결정된 Action(OPEN/CLOSE)에 따라 모터 구동을 시작함 (Case 3)
- * Called By    : LinSleep_Cycle2
+ * Called By    : Sleep_Start
  * Arguments    : void
  * Return Value : void
  ***********************************************************************************************************************/
-static void LinSleep_StartMotor(void)
+static void Sleep_StartMotor(void)
 {
-    if (LinSleep_AbortOnFault() == 1U) { return; }
+    if (Sleep_AbortOnFault() == 1U) { return; }
 
     if ((aaf_action == OPEN) || (aaf_action == OPEN_1ST) || (aaf_action == OPEN_2ND))
     {
         Motor_Open2();
-        Drv8889_On2(); 
-        motor_start = ON;
+        Motor_On(); 
+
         motor_stall_flag = MOTOR_NORMAL;
-        G_Timer1ms.StallTime = 0U;
-        TRQ_COUNT = MOTOR_STALL_CHK_NORMAL_VALUE;
-        G_Timer1ms.Spi = 0U;
+        G_Timer1ms.Stall = 0U;
+        G_Timer1ms.TrqCheck = 0U;
         
-        lin_sleep_step = 4U;
+        sleep_step = 4U;
     }
     else if (aaf_action == CLOSE)
     {
         Motor_Close2();
-        Drv8889_On2(); 
-        motor_start = ON;
+        Motor_On(); 
+
         motor_stall_flag = MOTOR_NORMAL;
-        G_Timer1ms.StallTime = 0U;
-        TRQ_COUNT = MOTOR_STALL_CHK_NORMAL_VALUE;
-        G_Timer1ms.Spi = 0U;
+        G_Timer1ms.Stall = 0U;
+        G_Timer1ms.TrqCheck = 0U;
         
-        lin_sleep_step = 4U;
+        sleep_step = 4U;
     }
     else
     {
-        lin_sleep_step = 8U;
+        sleep_step = 8U;
     }
 }
 
 /***********************************************************************************************************************
- * Function Name: LinSleep_CheckCompletion
+ * Function Name: Sleep_CheckCompletion
  * Description  : 모터 구동 중 목표 위치 도달 또는 스톨 발생 여부를 확인하고 정지함 (Case 4)
- * Called By    : LinSleep_Cycle2
+ * Called By    : Sleep_Start
  * Arguments    : void
  * Return Value : void
  ***********************************************************************************************************************/
-static void LinSleep_CheckCompletion(void)
+static void Sleep_CheckCompletion(void)
 {
     unsigned int target_pos;
+    uint8_t range_valid;
 
-    // 기본 OPEN 목표 위치는 FULL OPEN 기준 위치
     target_pos = Operate_GetTargetPosition(aaf_action);
+    range_valid = ((step_position_close > step_position_open) &&
+                   ((step_position_close - step_position_open) > STEP_POSITION_MINIMUM_RANGE)) ? 1U : 0U;
 
-    if (LinSleep_AbortOnFault() == 1U) { return; }
+    if (Sleep_AbortOnFault() == 1U) { return; }
 
     if (((aaf_action == OPEN) ||
          (aaf_action == OPEN_1ST) ||
          (aaf_action == OPEN_2ND)) &&
-        (step_position <= (target_pos + limit_step_position)))
+        (((range_valid == 1U) && (step_position <= (target_pos + limit_step_position))) ||
+         ((range_valid == 0U) && (motor_stall_flag == MOTOR_STALL))))
     {
-        LinSleep_StopMotorAndReset();
+        Motor_Off();
+        motor_stall_flag = MOTOR_NORMAL;
 
-        // 마스터에게 현재 위치 상태를 보고하기 위한 값 설정
-        AAF_Tx_Position = aaf_action;
-        AAFx_Position_Status = Open_Status;
-        AAFx_InitStatus = NORMAL_FINISHED_INITIALIZATION;
-
-        // LIN Response 위치값 선택/갱신
-        Operate_SelectTxPostion();
+        if ((reinit_request_flag == ON) || (range_valid == 0U))
+        {
+            /* 위치 미확정 : Initial value 유지 → Wake 시 위치초기화 (사양서 3.6) */
+            AAF_Tx_Position      = UNKNOWN_POSITION;
+            AAFx_Position_Status = UNKNOWN_STATUS;
+            AAFx_InitStatus      = DURING_INITIALIZATION;
+        }
+        else
+        {
+            AAF_Tx_Position = aaf_action;
+            AAFx_Position_Status = OPEN_STATUS;
+            AAFx_InitStatus = NORMAL_FINISHED_INITIALIZATION;
+            Operate_SelectTxPostion();
+        }
 
         aaf_step = FINISHED_OPERATE;
-
-        // 최종 Sleep 단계로 이동
-        lin_sleep_step = 8U;
+        sleep_step = 8U;
     }
 
     else if ((aaf_action == CLOSE) &&
@@ -217,77 +216,57 @@ static void LinSleep_CheckCompletion(void)
              (step_position >= (step_position_close - limit_step_position)) &&
              (AAFx_Type == EXTERNAL_TYPE))
     {
-        LinSleep_StopMotorAndReset();
-
-        // close stopper에 도달했다고 판단했으므로 현재 위치를 close 기준 위치로 보정
+        Motor_Off();
         step_position = step_position_close;
-
-        // stall 상태 초기화
-        TRQ_COUNT = MOTOR_STALL_CHK_NORMAL_VALUE;
         motor_stall_flag = MOTOR_NORMAL;
-
         Sleep_Stall    = OFF;
-
-        lin_sleep_step = 5U;
+        sleep_step = 5U;
     }
 
-    // 조건 3: INTERNAL TYPE CLOSE 목표 위치 도달
-    // Internal Type은 stopper stall을 기다리지 않고 close 위치 근처 도달로 완료 처리함.
     else if ((aaf_action == CLOSE) &&
              (step_position >= (step_position_close - limit_step_position)) &&
              (AAFx_Type == INTERNAL_TYPE))
     {
-        LinSleep_StopMotorAndReset();
-
+        Motor_Off();
         AAF_Tx_Position = CLOSE;
-        AAFx_Position_Status = Close_Status;
+        AAFx_Position_Status = CLOSE_STATUS;
         AAFx_InitStatus = NORMAL_FINISHED_INITIALIZATION;
-
         Operate_SelectTxPostion();
-
         aaf_step = FINISHED_OPERATE;
-
-        // 최종 Sleep 단계로 이동
-        lin_sleep_step = 8U;
+        sleep_step = 8U;
     }
 
-    // 조건 4: 목표 위치 도달 전 스톨 발생
     else if (motor_stall_flag == MOTOR_STALL)
     {
-        LinSleep_StopMotorAndReset();
-
+        Motor_Off();
         motor_stall_flag = MOTOR_NORMAL;
-
         aaf_step = AAF_INITIALIZATION;
         aaf_init_step = WAIT_INITIALIZATION;
-
-        AAF_Tx_Position = UNKOWN_POSITION;
-        AAFx_Position_Status = Unknown_Status;
+        AAF_Tx_Position = UNKNOWN_POSITION;
+        AAFx_Position_Status = UNKNOWN_STATUS;
         AAFx_InitStatus = DURING_INITIALIZATION;
-
         Sleep_Stall    = ON;
-        // 최종 Sleep 단계로 이동
-        lin_sleep_step = 5U;
+        sleep_step = 5U;
     }
     else
     {
-        if ((protection_function == ON) || ((Open_fault_check == 1U) || (Short_fault_check == 1U)) || ((AAFx_InitStatus == DURING_INITIALIZATION) && (adc_avr <= ADC_UNDER_VOLTAGE_7V)))
+        if ((protection_function == ON) || (Error_HasFaultHistory() == 1U) || ((AAFx_InitStatus == DURING_INITIALIZATION) && (adc_avr <= ADC_LOW_VOLTAGE_7V)))
         {
-            Error_UnknownStatus();
-            lin_sleep_step = 8U;
+            Error_SendInitialValue();
+            sleep_step = 8U;
         }
     }
 }
 
 /***********************************************************************************************************************
- * Function Name: LinSleep_Stall_Delay
+ * Function Name: Sleep_StallDelay
  * Description  : External Type에서 CLOSE stopper 도달 후 OPEN 방향 복귀 전 800ms 대기
  *                기존 EV 코드에 별도 LinSleepStall 타이머가 없으므로 LinSleepMode 타이머를 재사용함.
- * Called By    : LinSleep_Cycle2
+ * Called By    : Sleep_Start
  * Arguments    : void
  * Return Value : void
  ***********************************************************************************************************************/
-static void LinSleep_Stall_Delay(void)
+static void Sleep_StallDelay(void)
 {
     /* CLOSE stopper 도달 후 800ms 대기 타이머 시작 */
     G_Timer1msFlag.LinSleepModeFlag = 1U;
@@ -302,54 +281,50 @@ static void LinSleep_Stall_Delay(void)
         if ((Sleep_Stall == ON) && (aaf_action == OPEN))
         {
             Sleep_Stall    = OFF;
-            lin_sleep_step = 8U;
+            sleep_step = 8U;
         }
         else
         {
-            lin_sleep_step = 6U;
+            sleep_step = 6U;
         }
     }
 }
 
 /***********************************************************************************************************************
- * Function Name: LinSleep_Stall_Open
+ * Function Name: Sleep_StallOpen
  * Description  : CLOSE stopper 도달 후 OPEN 방향으로 약 5도 복귀하기 위해 모터 구동 시작
  *                - External Type에서 stopper 압착 상태를 풀기 위한 back-off 동작
- * Called By    : LinSleep_Cycle2
+ * Called By    : Sleep_Start
  * Arguments    : void
  * Return Value : void
  ***********************************************************************************************************************/
-static void LinSleep_Stall_Open(void)
+static void Sleep_StallOpen(void)
 {
     /* OPEN 방향 설정 */
     Motor_Open2();
 
     /* 모터 드라이버 ON */
-    Drv8889_On2();
-
-    /* 모터 구동 시작 */
-    motor_start = ON;
+    Motor_On();
 
     /* 스톨 상태 및 타이머 초기화 */
     motor_stall_flag = MOTOR_NORMAL;
-    G_Timer1ms.StallTime = 0U;
-    TRQ_COUNT = MOTOR_STALL_CHK_NORMAL_VALUE;
-    G_Timer1ms.Spi = 0U;
+    G_Timer1ms.Stall = 0U;
+    G_Timer1ms.TrqCheck = 0U;
 
     /* OPEN 방향 복귀 완료 여부 확인 단계로 이동 */
-    lin_sleep_step = 7U;
+    sleep_step = 7U;
 }
 
 /***********************************************************************************************************************
- * Function Name: LinSleep_Stall_Stop
+ * Function Name: Sleep_StallStop
  * Description  : CLOSE stopper 후 OPEN 방향으로 약 5도 복귀 완료 여부를 확인하고 정지
  *                - limit_step_position이 약 5도에 해당하는 step 값으로 사용됨
  *                - 복귀 완료 후 실제 기구는 stopper에서 살짝 빠지지만, 상태는 CLOSE로 보고함
- * Called By    : LinSleep_Cycle2
+ * Called By    : Sleep_Start
  * Arguments    : void
  * Return Value : void
  ***********************************************************************************************************************/
-static void LinSleep_Stall_Stop(void)
+static void Sleep_StallStop(void)
 {
     unsigned int sleep_backoff_step;
 
@@ -361,12 +336,12 @@ static void LinSleep_Stall_Stop(void)
         if ((motor_stall_flag == MOTOR_STALL) ||
             (step_position <= (step_position_open + limit_step_position)))
         {
-            LinSleep_StopMotorAndReset();
+            Motor_Off();
 
             motor_stall_flag = MOTOR_NORMAL;
 
             Sleep_Stall    = OFF;
-            lin_sleep_step = 8U;
+            sleep_step = 8U;
         }
         else
         {
@@ -380,31 +355,31 @@ static void LinSleep_Stall_Stop(void)
 
         if (step_position <= sleep_backoff_step)
         {
-            LinSleep_StopMotorAndReset();
+            Motor_Off();
 
             AAF_Tx_Position      = CLOSE;
-            AAFx_Position_Status = Close_Status;
+            AAFx_Position_Status = CLOSE_STATUS;
             AAFx_InitStatus      = NORMAL_FINISHED_INITIALIZATION;
 
             Operate_SelectTxPostion();
 
             aaf_step       = FINISHED_OPERATE;
-            lin_sleep_step = 8U;
+            sleep_step = 8U;
         }
         else if (motor_stall_flag == MOTOR_STALL)
         {
-            LinSleep_StopMotorAndReset();
+            Motor_Off();
 
             aaf_step      = AAF_INITIALIZATION;
             aaf_init_step = WAIT_INITIALIZATION;
 
-            AAF_Tx_Position      = UNKOWN_POSITION;
-            AAFx_Position_Status = Unknown_Status;
+            AAF_Tx_Position      = UNKNOWN_POSITION;
+            AAFx_Position_Status = UNKNOWN_STATUS;
             AAFx_InitStatus      = DURING_INITIALIZATION;
 
             motor_stall_flag = MOTOR_NORMAL;
 
-            lin_sleep_step = 8U;
+            sleep_step = 8U;
         }
         else
         {
@@ -414,78 +389,53 @@ static void LinSleep_Stall_Stop(void)
 }
 
 /***********************************************************************************************************************
- * Function Name: LinSleep_Final
+ * Function Name: Sleep_Execute
  * Description  : 최종 Sleep 진입 전 상태를 정리하고 MCU Sleep을 호출함 (Case 5)
- * Called By    : LinSleep_Cycle2
+ * Called By    : Sleep_Start
  * Arguments    : void
  * Return Value : void
  ***********************************************************************************************************************/
-static void LinSleep_Final(void)
+static void Sleep_Execute(void)
 {
     if (lin_nrst_low_flag == ON) //undervoltage
     {
-        lin_sleep_step = 9U;
+        sleep_step = 9U;
         return;
     }
 
     if (G_Timer1ms.LinBusInactive >= LIN_BUS_CHK_TIME_4_SEC)
     {
-        if ((AAF_Tx_Position == UNKOWN_POSITION) ||
-            (AAFx_Position_Status == Unknown_Status) ||
+        if ((AAF_Tx_Position == UNKNOWN_POSITION) ||
+            (AAFx_Position_Status == UNKNOWN_STATUS) ||
             (AAFx_InitStatus == DURING_INITIALIZATION))
         {
             aaf_init_step = WAIT_INITIALIZATION;
-            AAF_Tx_Position = UNKOWN_POSITION;
-            AAFx_Position_Status = Unknown_Status;
+            AAF_Tx_Position = UNKNOWN_POSITION;
+            AAFx_Position_Status = UNKNOWN_STATUS;
             AAFx_InitStatus = DURING_INITIALIZATION;
         }
 
-        if ((AAF_LINOut == 0x00U) &&
-            ((IGN_Chk == 1U) || (IGN_Chk == 2U)) &&
+        if ((AAF_LINOut == OFF) &&
+            (LdcCheck_GetState() != LDC_OFF) &&
             (motor_start == OFF) &&
-            (AAF_Tx_Position != UNKOWN_POSITION) &&
-            (AAFx_Position_Status != Unknown_Status) &&
-            (AAFx_Position_Status != FlapMoving_Status) &&
+            (AAF_Tx_Position != UNKNOWN_POSITION) &&
+            (AAFx_Position_Status != UNKNOWN_STATUS) &&
+            (AAFx_Position_Status != FLAP_MOVING_STATUS) &&
             (AAFx_InitStatus == NORMAL_FINISHED_INITIALIZATION))
         {
-            Position_Temporary_write();
-            IGN_Chk = 2U;
+            Position_Temporary_write();             /* normal_shutdown_wait = ON */
         }
 
         MCU_Sleep();
     }
     else
     {
-        /* MCU 전원 차단 전 LIN 재개 : 리셋 없이 복귀하므로 위치 미확정이면 초기화 재시작 */
-        lin_bus_inactive_flag = OFF;
-        lin_sleep_step = 0U;
-
-        G_Timer1msFlag.LinSleepModeFlag = 0U;
-        G_Timer1ms.LinSleepMode = 0U;
-
-        G_Timer1msFlag.SleepGuardFlag = 0U;
-        G_Timer1ms.SleepGuard = 0U;
-
-        aaf_action = FLAP_STOP;
-        aaf_action_complete_chk = FLAP_STOP;
-
-        if (AAFx_InitStatus != NORMAL_FINISHED_INITIALIZATION)
-        {
-            aaf_step      = AAF_INITIALIZATION;
-            aaf_init_step = START_INITIALIZATION;
-        }
-        else if (aaf_step != AAF_INITIALIZATION)
-        {
-            aaf_step = AAF_WAITING;
-        }
-        else
-        {
-            /* invalid */
-        }
+        /* MCU 전원 차단 전 LIN 재개 */
+        Sleep_Wakeup();
     }
 }
 
-static void LinSleep_UnderVoltageRecovery(void)
+static void Sleep_LowVoltageRecovery(void)
 {
     /* 1. Interrupt Disable */
     DI();
@@ -512,19 +462,19 @@ static void LinSleep_UnderVoltageRecovery(void)
     /* 7. NRST 복귀 확인 (Lin_NrstCheck가 이미 디바운스 완료해둔 값) */
     if (lin_nrst_low_flag == OFF)
     {
-        lin_sleep_step = 8U;
+        sleep_step = 8U;
     }
 }
 
 /***********************************************************************************************************************
- * Function Name: McuSleep_ExternalOff
+ * Function Name: Sleep_ExternalOff
  * Description  : MCU가 슬립 모드로 진입하기 전, 연결된 외부 하드웨어(모터 드라이버, 트랜시버 등)를 끔
  * Arguments    : void
  * Return Value : void
  ***********************************************************************************************************************/
-static void McuSleep_ExternalOff(void)
+static void Sleep_ExternalOff(void)
 {
-    Drv8889_Sleep();        // 모터 드라이버 슬립 전환
+    Motor_Sleep();        // 모터 드라이버 슬립 전환
 
    if (lin_nrst_low_flag == ON)
     {
@@ -536,15 +486,16 @@ static void McuSleep_ExternalOff(void)
     }
 
     Drv8889_ScsActive();   // SPI 통신 핀 활성화
+
 }
 
 /***********************************************************************************************************************
- * Function Name: McuSleep_PortConfig
+ * Function Name: Sleep_PortConfig
  * Description  : 슬립 모드 중 누설 전류 방지 및 LIN Wake-up 대기를 위해 GPIO 포트 상태를 재설정함
  * Arguments    : void
  * Return Value : void
  ***********************************************************************************************************************/
-static void McuSleep_PortConfig(void)
+static void Sleep_PortConfig(void)
 {
     // 포트 기능을 GPIO 입/출력으로 리셋
     R_PORT_ResetAltFunc(Port10, 10U, Output);
@@ -554,117 +505,94 @@ static void McuSleep_PortConfig(void)
     PORT.P10 &= ~_PORT_Pn10_OUTPUT_HIGH; // MCU_LIN_Tx_Low Sleep go
 }
 
+/***********************************************************************************************************************
+ * Function Name: MCU_ForceOff
+ * Description  : Sleep 시퀀스가 SLEEP_GUARD_TIME 내에 끝나지 않을 때 가드 조건 무시하고 외부 전원 차단
+ *                (리셋 시 AAF_Init 에서 트랜시버/LDO 재기동 → Sleep 동작 반복 가능성이 있어 차단 방식 사용)
+ * Called By    : Sleep_Mode
+ * Arguments    : void
+ * Return Value : void
+ ***********************************************************************************************************************/
 static void MCU_ForceOff(void)
 {
     if (G_Timer1ms.SleepGuard >= (SLEEP_GUARD_TIME + 2000U))
     {
-        /* 전원 차단 시도 후 30초 + 2초 유예 시간이 지나도 살아 있음 = LDO 미차단 : WDT 리셋으로 복귀 */
+        /* 전원 차단 시도 후 2초가 지나도 살아 있음 = LDO 미차단 : WDT 리셋으로 복귀 */
         DI();
-
-        WDTA0.WDTE = 0x00U; 
-
         while (1)
         {
             /* WDT 갱신 안 함 */
         }
     }
+
+    Motor_Off();
+
+    shutdown_state = SHUTDOWN_STATE_NORMAL;
+
+    Sleep_ExternalOff();
+    Sleep_PortConfig();
 }
 
 /***********************************************************************************************************************
- * Function Name: McuSleep_InternalModuleStop
- * Description  : 전력 소모를 줄이기 위해 MCU 내부 주변장치(ADC, 타이머, 통신 모듈)의 클럭을 정지함
- * Arguments    : void
- * Return Value : void
- ***********************************************************************************************************************/
-static void McuSleep_InternalModuleStop(void)
-{
-    R_Config_INTC_Create();         // 인터럽트 컨트롤러 재설정 (Wake-up 준비)
-    R_Config_INTC_INTP5_Start(); 
-
-    R_Config_CSIH0_Stop();          // SPI 모듈 정지
-    R_Config_ADCA0_Halt();          // ADC 모듈 정지
-    R_Config_TAUD0_13_Stop();       // 타이머 정지
-    R_Config_TAUD0_3_Stop();        // 타이머 정지
-
-    G_Timer1msFlag.SpiFlag = 0U;          // 관련 플래그 초기화
-    G_Timer1ms.Spi = 0U;
-}
-
-/***********************************************************************************************************************
- * Function Name: McuSleep_DeepStop
- * Description  : 클럭 생성기를 슬립 모드용으로 설정하고, 최종적으로 Deep Stop Mode로 진입함
- * Arguments    : void
- * Return Value : void
- ***********************************************************************************************************************/
-static void McuSleep_DeepStop(void)
-{
-    R_CGC_Create_sleepmode();                   // 클럭 설정 변경
-
-    R_Config_STBC_Prepare_Deep_Stop_Mode();     // 대기 모드 진입 준비 레지스터 설정
-    R_Config_STBC_Start_Deep_Stop_Mode();       // [진입점] 여기서 MCU 동작 멈춤
-}
-
-
-/***********************************************************************************************************************
- * Function Name: LinSleep_Cycle1
+ * Function Name: Sleep_Ready
  * Description  : LIN Sleep 전반부(준비) 단계 처리 (초기화 -> 대기 -> 명령 해석)
- * Called By    : Lin_Sleep (Step 0 ~ 2)
+ * Called By    : Sleep_Mode (Step 0 ~ 2)
  * Arguments    : void
  * Return Value : void
  ***********************************************************************************************************************/
-static void LinSleep_Cycle1(void)
+static void Sleep_Ready(void)
 {
-    switch (lin_sleep_step)
+    switch (sleep_step)
     {
     case 0: 
-        LinSleep_Reset();  
+        Sleep_Reset();  
         break;
     case 1: 
-        LinSleep_Delay();   
+        Sleep_Delay();   
         break;
     case 2: 
-        LinSleep_ParsingCommand(); 
+        Sleep_ParsingCommand(); 
         break;
     default: 
         break;
     }
 }
 /***********************************************************************************************************************
- * Function Name: LinSleep_Cycle2
+ * Function Name: Sleep_Start
  * Description  : LIN Sleep 후반부(동작) 단계 처리 (구동 시작 -> 완료 확인 -> Sleep)
- * Called By    : Lin_Sleep (Step 3 ~ 5)
+ * Called By    : Sleep_Mode (Step 3 ~ 5)
  * Arguments    : void
  * Return Value : void
  ***********************************************************************************************************************/
-static void LinSleep_Cycle2(void)
+static void Sleep_Start(void)
 {
-    switch (lin_sleep_step)
+    switch (sleep_step)
     {
     case 3:
-        LinSleep_StartMotor();
+        Sleep_StartMotor();
         break;
 
     case 4:
-        LinSleep_CheckCompletion();
+        Sleep_CheckCompletion();
         break;
 
     case 5:
-        LinSleep_Stall_Delay();
+        Sleep_StallDelay();
         break;
 
     case 6:
-        LinSleep_Stall_Open();
+        Sleep_StallOpen();
         break;
 
     case 7:
-        LinSleep_Stall_Stop();
+        Sleep_StallStop();
         break;
 
     case 8:
-        LinSleep_Final();
+        Sleep_Execute();
         break;
     case 9:
-        LinSleep_UnderVoltageRecovery();
+        Sleep_LowVoltageRecovery();
         break;
 
     default:
@@ -672,30 +600,32 @@ static void LinSleep_Cycle2(void)
     }
 }
 /***********************************************************************************************************************
- * Function Name: Lin_Sleep
+ * Function Name: Sleep_Mode
  * Description  : LIN Sleep 모드 진입 및 Wakeup 동작 시퀀스 전체 제어
  * Called By    : Main Loop
  * Arguments    : void
  * Return Value : void
  ***********************************************************************************************************************/
-void Lin_Sleep(void)
+void Sleep_Mode(void)
 {
     /* 방어 : Sleep 시퀀스 최대 시간 초과 (저전압 복구 대기 step 9 제외) */
     G_Timer1msFlag.SleepGuardFlag = 1U;
 
-    if ((G_Timer1ms.SleepGuard >= SLEEP_GUARD_TIME) && (lin_sleep_step != 9U) && (lin_nrst_low_flag == OFF))
+    if ((G_Timer1ms.SleepGuard >= SLEEP_GUARD_TIME) && (sleep_step != 9U) && (lin_nrst_low_flag == OFF))
     {
         MCU_ForceOff();
         return;
     }
 
-    if (lin_sleep_step <= 2U)
+    // Step 0 ~ 2: 준비 및 명령 수신 단계
+    if (sleep_step <= 2U)
     {
-        LinSleep_Cycle1();
+        Sleep_Ready();
     }
+    // Step 3 ~ 5: 모터 구동 및 Sleep 단계
     else
     {
-        LinSleep_Cycle2();
+        Sleep_Start();
     }
 }
 
@@ -711,105 +641,116 @@ void Lin_Sleep(void)
  ***********************************************************************************************************************/
 void MCU_Sleep(void)
 {
-    if (power_chk == Normal_Shutdown)
+    if (shutdown_state == SHUTDOWN_STATE_NORMAL)
     {
         return;
     }
 
     if (lin_nrst_low_flag == ON)
     {
-        lin_sleep_step = 9U;      /* 저전압 가드 한번 더*/
+        sleep_step = 9U;      /* 저전압 가드 한번 더*/
         return;
     }
 
     // 1. 종료 상태 플래그 설정
-    power_chk = Normal_Shutdown;
+    shutdown_state = SHUTDOWN_STATE_NORMAL;
     First_Powerchk = 1U;
 
     // 2. 필요 시 플래시 메모리에 데이터 저장
-    if ((step_check_flag == 2U) || (step_check_flag == 1U))
+    //    - SAVED : 이번 사이클 초기화 정상 완료 → 정상 값 저장
+    //    - DONE  : FDL 읽음 + 초기화 미완료(실패/FS) → 미확정 상태 저장 → 다음 IG ON 재초기화
+    if ((step_check_state == STEP_CHECK_SAVED) || (step_check_state == STEP_CHECK_DONE))
     {
         FDL_Write();
     }
 
     // 3. 외부 하드웨어 전원 차단
-    McuSleep_ExternalOff();
+    Sleep_ExternalOff();
 
     // 4. 슬립 대비 포트 설정 (누설 전류 방지)
-    McuSleep_PortConfig();
-
-    // // 5. 내부 주변장치 클럭 정지
-    // McuSleep_InternalModuleStop();
-
-    // // 6. Deep Stop 모드 진입 (Wake-up 이벤트 발생 전까지 정지)
-    // McuSleep_DeepStop();
-    
+    Sleep_PortConfig();
 }
 
 
 
 /***********************************************************************************************************************
- * Function Name: Lin_WakeupFromSleep
- * Description  : LIN Sleep 상태에서 LIN 프레임이 다시 수신되었을 때 Sleep 상태를 해제함
- *                - LIN Bus Inactive flag 해제
- *                - Sleep 상태머신 초기화
- *                - Sleep 관련 타이머 초기화
- *                - Sleep 중 모터가 구동 중이었다면 모터 정지
- * Called By    : Lin_ReceiveComplete_Interrupt
+ * Function Name: Sleep_Wakeup
+ * Description  : LIN Bus Inactive 상태에서 LIN 프레임 재수신 시 Sleep 해제 (Wake 단일 경로)
+ *                - 기존 Lin_Wakeup(헤더 수신 시 선호출)과 이중화되어 본 함수가 실행되지 않던 문제 수정
+ *                  -> 위치 미확정 상태가 WAIT_INITIALIZATION 에 머물러 87 50 (Unknown / During Init) 고착
+ *                - 모터 구동 단계(sleep_step 3~7) 중에는 Wake 보류 : 최종 제어 수행 후 처리 (사양 5.3.12, ICE 동일)
+ *                - 위치 미확정 시 Initial value 송신 + 마스터 명령 무시, LDCRdy = 1 수신 후 Re_Init (Step_InitAndCheck)
+ *                  (사양 3.6 / 5.2.6 / 5.3.12)
+ * Called By    : Lin_ReceiveComplete_Interrupt, Sleep_Execute
  * Arguments    : void
  * Return Value : void
  ***********************************************************************************************************************/
-void Lin_WakeupFromSleep(void)
+void Sleep_Wakeup(void)
 {
-    if (lin_bus_inactive_flag == ON)
+    if ((lin_bus_inactive_flag == ON) && ((sleep_step <= 2U) || (sleep_step >= 8U)))
     {
-        /* LIN 프레임이 다시 들어왔으므로 Sleep 상태 해제 */
+        /* 1. Sleep 상태 해제 */
         lin_bus_inactive_flag = OFF;
+        G_Timer1ms.LinBusInactive = 0U;
 
-        /* LIN Sleep 상태머신 초기화 */
-        lin_sleep_step = 0U;
+        /* 2. Sleep 상태머신 / 타이머 초기화 */
+        sleep_step  = 0U;
+        Sleep_Stall = OFF;
 
-        power_chk = Shutdown_Check;
-        
-        /* LIN Sleep 대기 타이머 초기화 */
         G_Timer1msFlag.LinSleepModeFlag = 0U;
         G_Timer1ms.LinSleepMode = 0U;
 
         G_Timer1msFlag.SleepGuardFlag = 0U;
         G_Timer1ms.SleepGuard = 0U;
 
-        /* Sleep 중 모터 구동 중일 수 있으므로 안전하게 정지 */
-        Drv8889_Off2();
-        motor_start = OFF;
-
-        /* Stall 관련 타이머 초기화 */
-        G_Timer1msFlag.StallTimeFlag = 0U;
-        G_Timer1ms.StallTime = 0U;
-
-        /* Init fail check 타이머 초기화 */
         G_Timer1msFlag.InitFailCheckFlag = 0U;
         G_Timer1ms.InitFailCheck = 0U;
 
-        /* Soft start 및 모터 속도 초기화 */
-        softstart_complete = OFF;
+        /* 3. 이번 사이클 미종료 상태로 복귀 */
+        shutdown_state = SHUTDOWN_STATE_ERROR;
 
-        /* 수정된 부분: 초기화가 완전히 끝나지 않았다면 무조건 초기화 루프로 진입 */
-        if (AAFx_InitStatus != NORMAL_FINISHED_INITIALIZATION)
+        /* 4. 모터 정지 및 동작 상태 초기화 */
+        Motor_Off();
+        motor_stall_flag        = MOTOR_NORMAL;
+        aaf_action              = FLAP_STOP;
+        aaf_action_complete_chk = FLAP_STOP;
+
+        /* 5. 새 D/C : 확정 고장 해제, 다음 첫 LDCRdy 0->1 후 500ms 부터 재진단 */
+        LdcCheck_ResetLdcOn();
+        Error_ResetDriveCycle();
+
+        /* 6. 위치 확정 여부에 따른 복귀 (상태 기반 판단) */
+        if ((AAFx_InitStatus      != NORMAL_FINISHED_INITIALIZATION) ||
+            (AAFx_Position_Status == UNKNOWN_STATUS)                 ||
+            (AAFx_Position_Status == FLAP_MOVING_STATUS)              ||
+            (AAF_Tx_Position      == UNKNOWN_POSITION))
         {
-            aaf_step = AAF_INITIALIZATION;
-            aaf_init_step = START_INITIALIZATION; // 0U
+            /* 위치 미확정 : Initial value 송신, 마스터 명령 무시 */
+            aaf_step      = AAF_INITIALIZATION;
+            aaf_init_step = WAIT_INITIALIZATION;
+
+            AAF_Tx_Position      = UNKNOWN_POSITION;
+            AAFx_Position_Status = UNKNOWN_STATUS;
+            AAFx_InitStatus      = DURING_INITIALIZATION;
+
+            /* 이번 사이클 Step_Check 완료 이후면 재초기화 요청.
+               (step_check_state == STEP_CHECK_WAIT 이면 기존 IG ON 경로(Step_InitAndCheck -> Step_Check)가 처리) */
+            if (step_check_state != STEP_CHECK_WAIT)
+            {
+                ldc_reinit_wait_flag = ON;
+            }
         }
-        /* Sleep sequence 중 이동 중이었다면 일반 동작 대기로 복귀 */
-        else if (AAFx_Position_Status == FlapMoving_Status)
+        else if (aaf_step != AAF_INITIALIZATION)
         {
-            aaf_step = AAF_OPERATE;
+            /* 위치 확정 : 일반 명령 대기 */
+            aaf_step = AAF_WAITING;
+
+            /* 위치 확정 : 이전 초기화 대기 요청 취소 (Sleep 최종 제어로 위치 확정 후 리셋 없는 Wake 시 불필요한 Re_Init 방지) */
+            ldc_reinit_wait_flag = OFF;
         }
         else
         {
-            if (aaf_step != AAF_INITIALIZATION) 
-            {
-                aaf_step = AAF_WAITING; 
-            }
+            /* invalid */
         }
     }
 }

@@ -27,10 +27,11 @@ static uint8_t Drv8889_WaitSpiComplete(void)
 
 static void Drv8889_Wait1ms(void)
 {
-    G_Timer1msFlag.SpiFlag = 1U;
+    G_Timer1ms.TrqCheck = 0U;
+    G_Timer1msFlag.TrqCheckFlag = 1U;
     while (1)
     {
-        if (G_Timer1ms.Spi >= 1U)
+        if (G_Timer1ms.TrqCheck >= 2U)   /* 0 부터 2 : 1ms 이상 보장 (tWAKE 0.9ms) */
         {
             break;
         }
@@ -54,7 +55,18 @@ static void Drv8889_WaitUs(uint16_t us_delay)
 /* SPi Comunication (txbuf, rxbuf, us_delay) */
 static void Drv8889_SpiTransfer(uint16_t * const tx_buf, uint16_t * const rx_buf, uint16_t us_delay)
 {
-  
+    /* Spi_Check 가 보내던 통신이 있으면 끝날 때까지 기다린다 */
+    if (spi_action_step == 1U)
+    {
+        (void)Drv8889_WaitSpiComplete();
+        Drv8889_ScsInactive();
+        Drv8889_WaitUs(2U);
+        spi_action_step = 0U;
+    }
+
+    spi_send_flag    = 0U;
+    spi_receive_flag = 0U;
+
     Drv8889_ScsActive();
 
     (void)R_Config_CSIH0_Send_Receive(tx_buf, 1U, rx_buf, _CSIH_SELECT_CHIP_0);
@@ -115,15 +127,15 @@ void Drv8889_On2(void)
 void Drv8889_Off(void)
 {
 	PORT.P10 |= _PORT_Pn0_OUTPUT_HIGH; // MCU_DRVOFF
-	G_Timer1msFlag.StallTimeFlag = 0U;
-	G_Timer1ms.StallTime = 0U;
+	G_Timer1msFlag.StallFlag = 0U;
+	G_Timer1ms.Stall = 0U;
 }
 
 void Drv8889_Off2(void)
 {
 	PORT.P10 |= _PORT_Pn0_OUTPUT_HIGH; // MCU_DRVOFF
-	G_Timer1msFlag.StallTimeFlag = 0U;
-	G_Timer1ms.StallTime = 0U;
+	G_Timer1msFlag.StallFlag = 0U;
+	G_Timer1ms.Stall = 0U;
 }
 
 void Drv8889_ScsActive(void)
@@ -138,6 +150,7 @@ void Drv8889_ScsInactive(void)
 
 void Drv8889_StepHigh(void) { PORT.P9 |= _PORT_Pn0_OUTPUT_HIGH; }
 void Drv8889_StepLow(void)  { PORT.P9 &= ~_PORT_Pn0_OUTPUT_HIGH; }
+void Drv8889_StepStop(void) { R_Config_TAUJ1_Stop(); }
 
 void Drv8889_DirCW(void)    { PORT.P10 |= _PORT_Pn4_OUTPUT_HIGH; }
 void Drv8889_DirCCW(void)   { PORT.P10 &= ~_PORT_Pn4_OUTPUT_HIGH; }
@@ -198,12 +211,18 @@ void Drv8889_FaultClear(void)
     Drv8889_SpiTransfer(&rx_16bit_spi_id[9], &rx_16bit_spi[9], 10U);
 
     motor_stall_flag = MOTOR_NORMAL;     
-    G_Timer1ms.StallTime = 0U;
+    G_Timer1ms.Stall = 0U;
 }
 
 uint8_t Drv8889_IsStallBitSet(void)
 {
     return ((rx_16bit_spi[9] & MOTOR_STALL_BIT) != 0U) ? 1U : 0U;
+}
+
+/* 마지막 SPI 응답의 폴트 비트 (OCP / OL / TF / UVLO / CPUV). 0 = 폴트 없음 */
+uint16_t Drv8889_GetFaultStatus(void)
+{
+    return (uint16_t)(rx_16bit_spi[9] & DRV8889_STATUS_FAULT);
 }
 
 

@@ -26,15 +26,15 @@ static void SpiCheck_ExecuteVoltageChange(void)
 {
     Drv8889_ScsActive(); // CS Low
 
-    if (voltage_status_spi == NORMAL_VOLTAGE)
+    if (volt_stat == NORMAL_VOLTAGE)
     {
         Drv8889_WriteCtrl1(TRQ_DAC_62_5, SLEW_RATE_10V);
     }
-    else if (voltage_status_spi == LOW_VOLTAGE)
+    else if (volt_stat == LOW_VOLTAGE)
     {
         Drv8889_WriteCtrl1(TRQ_DAC_62_5, SLEW_RATE_10V);
     }   
-    else if (voltage_status_spi == HIGH_VOLTAGE)
+    else if (volt_stat == HIGH_VOLTAGE)
     {   
         Drv8889_WriteCtrl1(TRQ_DAC_62_5, SLEW_RATE_10V);
     }
@@ -167,12 +167,20 @@ static void SpiCheck_HandleData(void)
     }
     #endif
 
-    G_Timer1ms.Spi = 0U;
+    G_Timer1ms.TrqCheck = 0U;
 
     if (AAF_Maximum_Torque_Test_Mode == OFF)
     {
         StallCheck_ChangeStallTh();
-        Stall_Check();
+
+        if (FaultCheck_IsFaultActive() == 0U)
+        {
+            Stall_Check();
+        }
+        else
+        {
+            stall_count = 0U;   /* 폴트 중에는 스톨 판정 안 함 */
+        }
     }
     else
     {
@@ -191,17 +199,17 @@ static void SpiCheck_HandleData(void)
 static void SpiCheck_Init(void)
 {
     // Condition 1: Voltage Status Change
-    if ((voltage_status_change == ON) && (motor_start == OFF) && (G_Timer1ms.Spi >= 20U))
+    if ((voltage_status_change == ON) && (motor_start == OFF) && (G_Timer1ms.TrqCheck >= 20U))
     {
         SpiCheck_ExecuteVoltageChange();
     }
     // Condition 2: Motor ON (Fast Polling)
-    else if ((motor_start == ON) && (G_Timer1ms.Spi >= 2U) && (G_Timer1us.Motor <= (STEP_TIME_1250RPM / 2U)) && (spi_action_step == 0U))
+    else if ((motor_start == ON) && (G_Timer1ms.TrqCheck >= 2U) && (G_Timer1us.Motor <= (STEP_TIME_1250RPM / 2U)) && (spi_action_step == 0U))
     {
         SpiCheck_SendCommand();
     }
     // Condition 3: Idle (Slow Polling)
-    else if ((G_Timer1ms.Spi >= 50U) && (G_Timer1us.Motor == 0U) && (spi_action_step == 0U))
+    else if ((G_Timer1ms.TrqCheck >= 50U) && (G_Timer1us.Motor == 0U) && (spi_action_step == 0U))
     {
 
         SpiCheck_CurrentLimitingSelect(); 
@@ -219,34 +227,34 @@ static void SpiCheck_Init(void)
 
 static void SpiCheck_CurrentLimitingSelect(void)
 {
-    if (Operating_flag == 0U)
+    if (motor_start == OFF)
     {
-        if (voltage_status_spi == LOW_VOLTAGE)
+        if (volt_stat == LOW_VOLTAGE)
         {
             if (adc_avr >= ADC_VOLTAGE_10V)
             {
-                voltage_status_spi = NORMAL_VOLTAGE;
+                volt_stat = NORMAL_VOLTAGE;
                 voltage_status_change = ON;
             }
         }
-        else if (voltage_status_spi == NORMAL_VOLTAGE)
+        else if (volt_stat == NORMAL_VOLTAGE)
         {
             if (adc_avr < ADC_VOLTAGE_10V)
             {
-                voltage_status_spi = LOW_VOLTAGE;
+                volt_stat = LOW_VOLTAGE;
                 voltage_status_change = ON;
             }
             else if (adc_avr >= ADC_VOLTAGE_15V)
             {
-                voltage_status_spi = HIGH_VOLTAGE;
+                volt_stat = HIGH_VOLTAGE;
                 voltage_status_change = ON;
             }
         }
-        else if (voltage_status_spi == HIGH_VOLTAGE)
+        else if (volt_stat == HIGH_VOLTAGE)
         {
             if (adc_avr < ADC_VOLTAGE_15V)
             {
-                voltage_status_spi = NORMAL_VOLTAGE;
+                volt_stat = NORMAL_VOLTAGE;
                 voltage_status_change = ON;
             }
         }
